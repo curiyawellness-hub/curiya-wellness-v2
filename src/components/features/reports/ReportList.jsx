@@ -109,13 +109,13 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
                     <Upload size={18} color="white" />
                 </div>
                 <div>
-                    <div style={{ fontFamily: 'var(--font-heading)', fontSize: '14px', fontWeight: 600, color: colors.g1 }}>Upload Your Reports</div>
-                    <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Share results with your practitioner</div>
+                    <div style={{ fontFamily: 'var(--font-heading)', fontSize: '14px', fontWeight: 600, color: colors.g1 }}>Upload your reports</div>
+                    <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Share results with your doctor</div>
                 </div>
             </div>
             <div style={{ height: '1px', background: 'rgba(82,183,136,0.15)', marginBottom: '10px' }} />
             <div style={{ fontSize: '12.5px', color: colors.g2, lineHeight: 1.65 }}>
-                Upload your blood work, scan results, or any lab reports for your practitioner to review. They'll use these to fine-tune your <strong style={{ color: colors.g1, fontWeight: 600 }}>wellness protocol</strong>.
+                Upload blood work, scans, or lab reports so your doctor can review them and refine your care plan.
             </div>
         </div>
     );
@@ -158,9 +158,9 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
             <div style={{ opacity: isVisible ? 1 : 0, transform: isVisible ? 'translateY(0)' : 'translateY(10px)', transition: 'all 0.4s ease 0.1s' }}>
                 <div style={{ ...heroCardStyle, padding: '36px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                     <ClipboardList size={40} strokeWidth={1.5} style={{ color: colors.g3, opacity: 0.75 }} />
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: colors.g1, margin: 0 }}>No reports yet</h2>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Start tracking your progress</h2>
                     <p style={{ fontSize: '0.9rem', color: colors.g2, lineHeight: 1.6, maxWidth: '240px', margin: 0, opacity: 0.85 }}>
-                        Upload your lab reports to track your health progress.
+                        Upload lab reports so your doctor can monitor your health and refine your care.
                     </p>
                     <button
                         onClick={onUpload}
@@ -276,8 +276,8 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
                             <Plus size={22} color={colors.g2} />
                         </div>
                         <div style={{ flex: 1 }}>
-                            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 600, color: colors.g1 }}>Upload New Report</div>
-                            <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Add another report to your records</div>
+                            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 600, color: colors.g1 }}>Upload another report</div>
+                            <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Add to your health records</div>
                         </div>
                         <button style={{
                             height: '34px', borderRadius: '11px',

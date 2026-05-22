@@ -168,7 +168,7 @@ const YogaView = ({ onBack }) => {
             label="LIVE SESSIONS"
             onBack={onBack}
             backText="Back to Protocol"
-            badge={isLiveNow ? 'LIVE NOW' : (activeSession ? 'UPCOMING' : 'CLOSED')}
+            badge={isLiveNow ? 'LIVE NOW' : (activeSession ? 'UPCOMING' : 'Closed for today')}
         />
     );
 
@@ -181,9 +181,9 @@ const YogaView = ({ onBack }) => {
                     <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(27, 67, 50, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.g2 }}>
                         <Zap size={32} opacity={0.3} />
                     </div>
-                    <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: colors.g1, margin: 0 }}>No sessions today</h2>
+                    <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Rest is healing too</h2>
                     <p style={{ fontSize: '0.9rem', color: colors.g2, opacity: 0.7, maxWidth: '240px', lineHeight: 1.6, margin: 0 }}>
-                        There are no live yoga sessions scheduled for today. Check back tomorrow for the new schedule.
+                        No sessions are scheduled for today. Use this time to breathe, stretch gently, or simply rest.
                     </p>
                 </div>
             </div>

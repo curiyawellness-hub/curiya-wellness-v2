@@ -142,10 +142,10 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                             ) : (
                                 <div>
                                     <p style={{ fontWeight: 600, color: 'var(--color-primary-dark)', marginBottom: '4px' }}>
-                                        Tap to select report
+                                        Tap to choose a file
                                     </p>
                                     <p style={{ fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
-                                        PDF or Images (Max 10MB)
+                                        PDF or image · Max 10 MB
                                     </p>
                                 </div>
                             )}
@@ -185,7 +185,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                                 onClick={handleUpload}
                                 disabled={!file || uploading}
                             >
-                                {uploading ? 'Processing...' : 'Upload Report'}
+                                {uploading ? 'Processing...' : 'Upload'}
                             </Button>
                         </div>
                     </>

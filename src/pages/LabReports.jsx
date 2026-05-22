@@ -9,12 +9,47 @@ import {
     resolvePatientIdentity
 } from '../services/patientApi';
 
+const REPORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+});
+
+const classifyFileType = (report = {}) => {
+    const rawName = String(report.file_name || report.title || '').toLowerCase();
+
+    if (/(prescription|rx|medicine)/.test(rawName)) return 'Prescription';
+    if (/(scan|xray|x-ray|mri|ct|ultrasound|usg|image)/.test(rawName)) return 'Scan';
+    if (/(lab|blood|cbc|lipid|thyroid|report|test|pdf)/.test(rawName)) return 'Lab report';
+    return 'Report';
+};
+
+const formatUploadedDate = (uploadedAt) => {
+    if (!uploadedAt) return '--';
+
+    const date = new Date(uploadedAt);
+    if (Number.isNaN(date.getTime())) return '--';
+
+    return REPORT_DATE_FORMATTER.format(date);
+};
+
+const buildDisplayTitle = (report, duplicateIndex) => {
+    const fileType = classifyFileType(report);
+    const uploadedDate = formatUploadedDate(report.uploaded_at);
+
+    if (uploadedDate === '--') {
+        return fileType;
+    }
+
+    const suffix = duplicateIndex > 1 ? ` (${duplicateIndex})` : '';
+    return `${fileType} \u2014 ${uploadedDate}${suffix}`;
+};
+
 const LabReports = ({ onBack }) => {
     const auth = useAuth();
-    const { user, patientData, getValidToken } = auth;
-    
+    const { user, patientData } = auth;
+
     const identity = useMemo(() => resolvePatientIdentity(patientData, user), [patientData, user]);
-    const patientId = identity.patientId;
 
     const [view, setView] = useState('list');
     const [selectedReport, setSelectedReport] = useState(null);
@@ -50,25 +85,35 @@ const LabReports = ({ onBack }) => {
                 else if (Array.isArray(data?.results)) raw = data.results;
                 else if (data && typeof data === 'object' && (data.report_id || data.upload_id || data.file_name)) raw = [data];
 
-                const normalised = raw
+                const sortedRaw = raw
                     .filter((report) => report && (report.report_id || report.upload_id || report.file_name))
-                    .map((report) => ({
+                    .sort((a, b) => {
+                        const dateA = a?.uploaded_at ? new Date(a.uploaded_at) : 0;
+                        const dateB = b?.uploaded_at ? new Date(b.uploaded_at) : 0;
+                        return dateB - dateA;
+                    });
+
+                const duplicateCounter = new Map();
+
+                const normalised = sortedRaw.map((report) => {
+                    const fileType = classifyFileType(report);
+                    const uploadedDate = formatUploadedDate(report.uploaded_at);
+                    const duplicateKey = `${fileType}|${uploadedDate}`;
+                    const duplicateIndex = (duplicateCounter.get(duplicateKey) || 0) + 1;
+                    duplicateCounter.set(duplicateKey, duplicateIndex);
+
+                    return {
                         upload_id: report.upload_id || report.report_id,
                         report_id: report.report_id || report.id || report.upload_id,
-                        title: report.file_name || report.title || 'Untitled Report',
-                        date: report.uploaded_at
-                            ? new Date(report.uploaded_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-                            : '--',
+                        title: buildDisplayTitle(report, duplicateIndex),
+                        date: uploadedDate,
                         uploaded_at: report.uploaded_at,
                         status: report.processed ? 'Ready' : 'Processing',
                         processed: report.processed,
-                        file_name: report.file_name
-                    }))
-                    .sort((a, b) => {
-                        const dateA = a.uploaded_at ? new Date(a.uploaded_at) : 0;
-                        const dateB = b.uploaded_at ? new Date(b.uploaded_at) : 0;
-                        return dateB - dateA;
-                    });
+                        file_name: report.file_name,
+                        display_type: fileType
+                    };
+                });
 
                 if (!cancelled) {
                     setReports(normalised);
@@ -98,7 +143,7 @@ const LabReports = ({ onBack }) => {
             cancelled = true;
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [identity.email, identity.patientId, view]);
+    }, [auth, identity.email, identity.patientId, patientData, view]);
 
     const handleSelectReport = (report) => {
         setSelectedReport(report);
@@ -123,8 +168,8 @@ const LabReports = ({ onBack }) => {
 
     const renderHeroBanner = (reportCount = null, isLoadingCount = false) => (
         <HeroBanner
-            title="Lab Reports"
-            label="WELLNESS TRACKING"
+            title="Lab reports"
+            label="HEALTH TRACKING"
             onBack={onBack}
             backText="Back to Protocol"
             badge={isLoadingCount ? '--' : `${reportCount || 0} Report${reportCount === 1 ? '' : 's'}`}
@@ -167,7 +212,6 @@ const LabReports = ({ onBack }) => {
                     onBack={null}
                     showHeader={false}
                 />
-                {/* Removed Fetched for ID watermark */}
             </div>
         </div>
     );

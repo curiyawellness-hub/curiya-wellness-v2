@@ -1,13 +1,36 @@
 import React, { useState, useEffect } from 'react';
 import Card from '../../ui/Card';
 import HeroBanner from '../../ui/HeroBanner';
-import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle, RefreshCw } from 'lucide-react';
+import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
 import GlobalShimmer from '../../ui/GlobalShimmer';
 import '../../ui/shimmer.css';
 import {
     fetchFromPatientWebhook
 } from '../../../services/patientApi';
+
+const heroSurfaceStyle = {
+    background: 'var(--glass-bg)',
+    backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
+    WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
+    border: 'var(--glass-border)',
+    boxShadow: 'var(--glass-shadow)',
+    position: 'relative',
+    overflow: 'hidden'
+};
+
+const HeroSurfaceDecorations = () => (
+    <>
+        <div
+            style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.18) 100%)',
+                pointerEvents: 'none'
+            }}
+        />
+    </>
+);
 
 const DietProtocol = ({ onBack }) => {
     const auth = useAuth();
@@ -87,11 +110,11 @@ const DietProtocol = ({ onBack }) => {
 
     const renderHeroBanner = (isLoadingCount = false) => (
         <HeroBanner
-            title="Diet Protocol"
+            title="Your nutrition plan"
             label="NUTRITION PLAN"
             onBack={onBack}
             backText="Back to Protocol"
-            badge={isLoadingCount ? "– –" : (dietData ? "Plan Ready" : "No Plan")}
+            badge={isLoadingCount ? "--" : (dietData ? "Ready to view" : "No Plan")}
         />
     );
 
@@ -119,31 +142,18 @@ const DietProtocol = ({ onBack }) => {
                     flexDirection: 'column',
                     alignItems: 'center',
                     gap: '12px',
-                    background: 'var(--glass-bg)',
-                    backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    border: 'var(--glass-border)',
-                    boxShadow: 'var(--glass-shadow)',
-                    position: 'relative',
-                    overflow: 'hidden'
+                    ...heroSurfaceStyle
                 }}>
-                    <div style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: '60px',
-                        background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 100%)',
-                        zIndex: 1,
-                        pointerEvents: 'none'
-                    }} />
-                    <Sprout size={40} strokeWidth={1.5} style={{ color: '#2D5E44', opacity: 0.75 }} />
+                    <HeroSurfaceDecorations />
+                    <Sprout size={40} strokeWidth={1.5} style={{ color: '#2D5E44', opacity: 0.75, position: 'relative', zIndex: 1 }} />
                     <h2 style={{
                         fontFamily: 'var(--font-heading)',
                         fontSize: '1.2rem',
                         fontWeight: 700,
                         color: '#1B4332',
                         margin: 0,
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         Personalising your diet plan
                     </h2>
@@ -155,6 +165,8 @@ const DietProtocol = ({ onBack }) => {
                         maxWidth: '260px',
                         margin: 0,
                         opacity: 0.85,
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         Your nutritionist is crafting a unique dietary protocol tailored specifically to your needs. Check back shortly.
                     </p>
@@ -175,13 +187,10 @@ const DietProtocol = ({ onBack }) => {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '16px',
-                    background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                    backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    border: 'var(--glass-border)',
-                    boxShadow: 'var(--glass-shadow)',
+                    ...heroSurfaceStyle
                 }}>
-                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+                    <HeroSurfaceDecorations />
+                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
                         <div style={{
                             width: '48px',
                             height: '48px',
@@ -196,12 +205,12 @@ const DietProtocol = ({ onBack }) => {
                             <Apple size={24} />
                         </div>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#1B4332' }}>Follow for 2 Weeks</h3>
-                            <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: '#2D5E44', fontWeight: 500 }}>Your personalised recommendations</p>
+                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#1B4332' }}>Your 2-week nutrition plan</h3>
+                            <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: '#2D5E44', fontWeight: 500 }}>Personalised for your healing</p>
                         </div>
                     </div>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: '#1B4332', opacity: 0.8, lineHeight: 1.5, fontWeight: 400 }}>
-                        Stick to these food recommendations consistently for 2 weeks to see the best results for your recovery.
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: '#1B4332', opacity: 0.8, lineHeight: 1.5, fontWeight: 400, position: 'relative', zIndex: 1 }}>
+                        Follow these food recommendations consistently to support your recovery. Small, steady steps make the biggest difference.
                     </p>
                 </Card>
             </div>
@@ -209,16 +218,9 @@ const DietProtocol = ({ onBack }) => {
             <div className="animate-slide-up" style={{ 
                 animationDelay: '0.2s', 
                 marginBottom: '12px', 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                alignItems: 'center',
                 padding: '0 4px'
             }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#2D5E44', opacity: 0.8 }}>YOUR DIET PLAN</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#2D5E44', opacity: 0.5 }}>
-                    <RefreshCw size={10} />
-                    <span style={{ fontSize: '0.7rem' }}>Last Synced: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                </div>
             </div>
 
             <div className="animate-slide-up" style={{ animationDelay: '0.3s', display: 'grid', gap: '12px' }}>
@@ -227,20 +229,17 @@ const DietProtocol = ({ onBack }) => {
                     onClick={handleViewPDF}
                     className="hero-card"
                     style={{
-                        background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                        backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                        WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                        border: 'var(--glass-border)',
-                        boxShadow: 'var(--glass-shadow)',
                         borderRadius: '20px',
                         padding: '16px',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '16px',
                         cursor: 'pointer',
-                        transition: 'transform 0.2s'
+                        transition: 'transform 0.2s',
+                        ...heroSurfaceStyle
                     }}
                 >
+                    <HeroSurfaceDecorations />
                     <div style={{
                         width: '56px',
                         height: '56px',
@@ -250,13 +249,15 @@ const DietProtocol = ({ onBack }) => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#1B4332'
+                        color: '#1B4332',
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         <ExternalLink size={24} />
                     </div>
-                    <div style={{ flex: 1 }}>
-                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>View Diet</h4>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>Open and read your full diet plan</p>
+                    <div style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>View your plan</h4>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>See your full nutrition plan</p>
                     </div>
                     <div style={{
                         background: '#1B4332',
@@ -268,7 +269,9 @@ const DietProtocol = ({ onBack }) => {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         Open <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
                     </div>
@@ -279,20 +282,17 @@ const DietProtocol = ({ onBack }) => {
                     onClick={handleDownload}
                     className="hero-card"
                     style={{
-                        background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                        backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                        WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                        border: 'var(--glass-border)',
-                        boxShadow: 'var(--glass-shadow)',
                         borderRadius: '20px',
                         padding: '16px',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '16px',
                         cursor: 'pointer',
-                        transition: 'transform 0.2s'
+                        transition: 'transform 0.2s',
+                        ...heroSurfaceStyle
                     }}
                 >
+                    <HeroSurfaceDecorations />
                     <div style={{
                         width: '56px',
                         height: '56px',
@@ -302,13 +302,15 @@ const DietProtocol = ({ onBack }) => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#1B4332'
+                        color: '#1B4332',
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         <Download size={24} />
                     </div>
-                    <div style={{ flex: 1 }}>
-                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>Download Diet</h4>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>Save as PDF to your device</p>
+                    <div style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>Download as PDF</h4>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>Save to your device</p>
                     </div>
                     <div style={{
                         background: 'rgba(27, 67, 50, 0.08)',
@@ -320,7 +322,9 @@ const DietProtocol = ({ onBack }) => {
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
-                        border: '1px solid rgba(27, 67, 50, 0.15)'
+                        border: '1px solid rgba(27, 67, 50, 0.15)',
+                        position: 'relative',
+                        zIndex: 1
                     }}>
                         Save <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
                     </div>
@@ -330,19 +334,14 @@ const DietProtocol = ({ onBack }) => {
             {/* Help Banner */}
             <div className="animate-slide-up" style={{ animationDelay: '0.4s', marginTop: '40px' }}>
                 <div className="hero-card" style={{
-                    background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                    backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
                     borderRadius: '24px',
                     padding: '16px 20px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    border: 'var(--glass-border)',
-                    boxShadow: 'var(--glass-shadow)',
-                    position: 'relative',
-                    overflow: 'hidden'
+                    ...heroSurfaceStyle
                 }}>
+                    <HeroSurfaceDecorations />
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 1 }}>
                         <div style={{
                             width: '32px',
@@ -356,7 +355,7 @@ const DietProtocol = ({ onBack }) => {
                             fontSize: '1rem',
                             fontWeight: 600
                         }}>?</div>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1B4332' }}>Need Help?</span>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1B4332' }}>Questions about your plan?</span>
                     </div>
 
                     <button 

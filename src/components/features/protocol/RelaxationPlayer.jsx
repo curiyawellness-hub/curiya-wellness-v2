@@ -11,11 +11,11 @@ import '../../ui/shimmer.css';
 const EmptyState = ({ onBack }) => (
     <div style={{ paddingBottom: '40px' }}>
         <HeroBanner
-            title="Relaxation & Sleep"
+            title="Sleep & recovery"
             label="AUDIO SESSIONS"
             onBack={onBack}
             backText="Back to Protocol"
-            badge="0 Tracks"
+            badge="0 tracks"
         />
         
         <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
@@ -45,11 +45,6 @@ const EmptyState = ({ onBack }) => (
                     borderRadius: '24px 24px 0 0',
                     zIndex: 1
                 }} />
-
-                {/* Decorative Background Circles */}
-                <div style={{ position: 'absolute', width: '200px', height: '200px', top: '-60px', right: '-60px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.18)', pointerEvents: 'none', zIndex: 1 }} />
-                <div style={{ position: 'absolute', width: '130px', height: '130px', top: '-15px', right: '-15px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.14)', pointerEvents: 'none', zIndex: 1 }} />
-                <div style={{ position: 'absolute', width: '80px', height: '80px', bottom: '-15px', left: '-15px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.18)', pointerEvents: 'none', zIndex: 1 }} />
 
                 <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
                     <div style={{
@@ -198,11 +193,11 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
     return (
         <div style={{ paddingBottom: '40px' }}>
             <HeroBanner
-                title="Relaxation & Sleep"
+                title="Sleep & recovery"
                 label="AUDIO SESSIONS"
                 onBack={handleBack}
                 backText="Back to Protocol"
-                badge={isActuallyLoading ? "– –" : `${playlist.length} Tracks`}
+                badge={isActuallyLoading ? "--" : `${playlist.length} tracks`}
             />
 
             <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
@@ -232,11 +227,6 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                         borderRadius: '24px 24px 0 0',
                         zIndex: 1
                     }} />
-
-                    {/* Decorative Background Circles */}
-                    <div style={{ position: 'absolute', width: '200px', height: '200px', top: '-60px', right: '-60px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.18)', pointerEvents: 'none', zIndex: 1 }} />
-                    <div style={{ position: 'absolute', width: '130px', height: '130px', top: '-15px', right: '-15px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.14)', pointerEvents: 'none', zIndex: 1 }} />
-                    <div style={{ position: 'absolute', width: '80px', height: '80px', bottom: '-15px', left: '-15px', borderRadius: '50%', border: '1.5px solid rgba(27,67,50,0.18)', pointerEvents: 'none', zIndex: 1 }} />
 
                     {isActuallyLoading ? (
                         <div style={{ width: '100%', padding: '20px', position: 'relative', zIndex: 2 }}>
