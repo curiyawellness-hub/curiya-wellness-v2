@@ -7,11 +7,12 @@ const AudioContext = createContext();
 export const useAudio = () => useContext(AudioContext);
 
 export const AudioProvider = ({ children }) => {
-    const { user, patientData } = useAuth();
+    const { user } = useAuth();
     const [playlist, setPlaylist] = useState([]);
     const [currentTrack, setCurrentTrack] = useState(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [audioError, setAudioError] = useState(null);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
 
@@ -19,8 +20,8 @@ export const AudioProvider = ({ children }) => {
 
     const fetchPlaylist = async (isSilent = false) => {
         if (!isSilent) setIsLoading(true);
+        setAudioError(null);
         try {
-            console.log('Fetching audio playlist with idToken:', user?.idToken ? 'Present' : 'Missing');
             const data = await fetchFromWebhook('audio/sessions', {
                 method: 'GET',
                 identity: { email: user?.email, idToken: user?.idToken },
@@ -29,19 +30,15 @@ export const AudioProvider = ({ children }) => {
                 }
             });
 
-            console.log('Audio playlist response:', data);
-
             if (data?.success && Array.isArray(data.sessions)) {
-                // Flatten all tracks from all sessions
                 const allTracks = data.sessions.reduce((acc, session) => {
                     const sessionTracks = (session.tracks || []).map(t => ({
                         ...t,
-                        src: t.src || t.url, // Ensure src is available for comparison
+                        src: t.src || t.url,
                         subtitle: t.subtitle || session.label || 'Relaxation'
                     }));
                     return [...acc, ...sessionTracks];
                 }, []);
-                console.log('Processed tracks:', allTracks.length);
                 setPlaylist(allTracks);
             } else if (data?.success && Array.isArray(data.playlist)) {
                 setPlaylist(data.playlist.map(t => ({ ...t, src: t.src || t.url })));
@@ -49,7 +46,8 @@ export const AudioProvider = ({ children }) => {
                 setPlaylist(data.map(t => ({ ...t, src: t.src || t.url })));
             }
         } catch (err) {
-            console.error('Playlist fetch failed:', err);
+            console.error('Audio sessions fetch failed:', err);
+            setAudioError('Unable to load audio sessions. Please try again.');
         } finally {
             if (!isSilent) setIsLoading(false);
         }
@@ -83,7 +81,11 @@ export const AudioProvider = ({ children }) => {
     }, []);
 
     const playTrack = (track) => {
-        if (currentTrack?.id === track.id) {
+        const trackSrc = track.src || track.url;
+
+        // Same track → toggle pause/resume. Compare by audio link: tracks from n8n
+        // may have no id, and undefined === undefined would treat every track as "same".
+        if (currentTrack && (currentTrack.src || currentTrack.url) === trackSrc) {
             if (isPlaying) {
                 audioRef.current.pause();
                 setIsPlaying(false);
@@ -94,7 +96,6 @@ export const AudioProvider = ({ children }) => {
             return;
         }
 
-        const trackSrc = track.src || track.url;
         if (!trackSrc) {
             console.error('No audio source found for track:', track);
             return;
@@ -135,6 +136,7 @@ export const AudioProvider = ({ children }) => {
         currentTrack,
         isPlaying,
         isLoading,
+        audioError,
         currentTime,
         duration,
         playTrack,

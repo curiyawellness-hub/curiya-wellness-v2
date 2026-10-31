@@ -24,13 +24,14 @@ const Prescription = ({ onBack }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
-    const [isSimulated, setIsSimulated] = useState(false);
 
     // Payment Polling States
     const [isPolling, setIsPolling] = useState(false);
     const [pollOutcome, setPollOutcome] = useState(null);
     const [pollingStartTime, setPollingStartTime] = useState(null);
-    const [dispatchedTrigger, setDispatchedTrigger] = useState(0);
+    // Set when the patient retries after a failure: Notion keeps saying "Payment Failed"
+    // until the new attempt succeeds, so that old status must not end the retry early
+    const ignoreStaleFailure = useRef(false);
 
     useEffect(() => {
         setIsVisible(true);
@@ -57,9 +58,10 @@ const Prescription = ({ onBack }) => {
 
                 // Detect Payment Outcomes
                 if (data.status === 'Meds pending' || data.status === 'Meds Sent') {
+                    ignoreStaleFailure.current = false;
                     setPollOutcome('success');
                     setIsPolling(false);
-                } else if (data.status === 'Payment Failed') {
+                } else if (data.status === 'Payment Failed' && !ignoreStaleFailure.current) {
                     setPollOutcome('failed');
                     setIsPolling(false);
                 }
@@ -77,7 +79,6 @@ const Prescription = ({ onBack }) => {
     const isFetching = useRef(false);
 
     const performFetch = async (isSilent = false) => {
-        if (isSimulated) return; // Skip fetching if simulating outcomes
         if (!user?.idToken || isFetching.current) return;
         if (document.visibilityState === 'hidden' && isSilent) return;
 
@@ -115,10 +116,8 @@ const Prescription = ({ onBack }) => {
 
                 // Check for Timeout (10 minutes)
                 if (pollingStartTime && (Date.now() - pollingStartTime >= 10 * 60 * 1000)) {
-                    if (localPatientData?.status === 'Payment Link Ready') {
-                        setPollOutcome('timeout');
-                        setIsPolling(false);
-                    }
+                    setPollOutcome('timeout');
+                    setIsPolling(false);
                 }
             }, 10000);
         } else if (pollOutcome === 'success') {
@@ -135,52 +134,17 @@ const Prescription = ({ onBack }) => {
     }, [isPolling, pollOutcome, pollingStartTime, user?.idToken]);
 
     const handlePayInitiated = () => {
-        setIsSimulated(false);
+        ignoreStaleFailure.current = localPatientData?.status === 'Payment Failed';
         setIsPolling(true);
         setPollingStartTime(Date.now());
         setPollOutcome(null);
     };
 
     const handleRestartPolling = () => {
-        setIsSimulated(false);
+        ignoreStaleFailure.current = localPatientData?.status === 'Payment Failed';
         setIsPolling(true);
         setPollingStartTime(Date.now());
         setPollOutcome(null);
-    };
-
-    const handleSimulateOutcome = (outcome) => {
-        if (outcome === 'dispatched') {
-            setIsSimulated(false);
-            setPollOutcome('success');
-            setIsPolling(false);
-            setDispatchedTrigger(prev => prev + 1);
-            return;
-        }
-
-        setIsSimulated(true);
-        setPollOutcome(outcome);
-        setIsPolling(false);
-        
-        if (outcome === 'success') {
-            setLocalPatientData(prev => ({ 
-                ...prev, 
-                status: 'Meds pending', 
-                tracking_id: null,
-                payment: prev?.payment ? { ...prev.payment, status: 'PAID' } : { status: 'PAID' }
-            }));
-        } else if (outcome === 'failed') {
-            setLocalPatientData(prev => ({ 
-                ...prev, 
-                status: 'Payment Failed',
-                payment: prev?.payment ? { ...prev.payment, status: 'FAILED' } : { status: 'FAILED' }
-            }));
-        } else if (outcome === 'timeout') {
-            setLocalPatientData(prev => ({ 
-                ...prev, 
-                status: 'Payment Link Ready',
-                payment: prev?.payment ? { ...prev.payment, status: 'ACTIVE' } : { status: 'ACTIVE' }
-            }));
-        }
     };
 
     const colors = {
@@ -205,7 +169,7 @@ const Prescription = ({ onBack }) => {
 
     if (loading && !localPatientData) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 {renderHeroBanner(0, true)}
                 <ShimmerLoader />
             </div>
@@ -219,7 +183,7 @@ const Prescription = ({ onBack }) => {
 
     if (error || !localPatientData || (!hasMedicines && !hasBilling)) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 {renderHeroBanner()}
 
                 <div style={{
@@ -275,7 +239,7 @@ const Prescription = ({ onBack }) => {
     }
 
     return (
-        <div style={{ paddingBottom: '40px' }}>
+        <div>
             {renderHeroBanner(prescriptions.length)}
 
             {hasMedicines && (
@@ -288,11 +252,7 @@ const Prescription = ({ onBack }) => {
 
             {/* Show Order Status if payment is successful/processed */}
             {pollOutcome === 'success' && (
-                <OrderStatus 
-                    patientData={localPatientData} 
-                    isSimulated={isSimulated}
-                    dispatchedTrigger={dispatchedTrigger}
-                />
+                <OrderStatus patientData={localPatientData} />
             )}
 
             {/* Always show Bill Summary if billing data exists, regardless of payment status */}
@@ -310,7 +270,6 @@ const Prescription = ({ onBack }) => {
                         pollOutcome={pollOutcome}
                         onPayInitiated={handlePayInitiated}
                         onRestartPolling={handleRestartPolling}
-                        onSimulateOutcome={handleSimulateOutcome}
                         patientId={patientId}
                     />
                 </div>

@@ -6,22 +6,16 @@ import { useAuth } from '../../../services/AuthContext';
 import { getTrackingDetails } from '../../../services/patientApi';
 import GlobalShimmer from '../../ui/GlobalShimmer';
 
-const OrderStatus = ({ patientData, isSimulated, dispatchedTrigger }) => {
+const OrderStatus = ({ patientData }) => {
     const auth = useAuth();
     const [isContactOpen, setIsContactOpen] = useState(false);
-    
+
     // Webhook/polling states
     const [trackingInfo, setTrackingInfo] = useState(null);
-    const [loading, setLoading] = useState(!isSimulated);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        if (isSimulated) {
-            setLoading(false);
-            setError(null);
-            return;
-        }
-
         let isMounted = true;
 
         const loadTracking = async (isSilent = false) => {
@@ -34,11 +28,6 @@ const OrderStatus = ({ patientData, isSimulated, dispatchedTrigger }) => {
                 if (isMounted) {
                     setTrackingInfo(data);
                     setError(null);
-
-                    // Alert if webhook returned dispatched: false and it was triggered by click
-                    if (dispatchedTrigger > 0 && (!data || data.dispatched === false)) {
-                        alert("Dispatch details not filled yet in Notion");
-                    }
                 }
             } catch (err) {
                 if (isMounted) {
@@ -72,25 +61,9 @@ const OrderStatus = ({ patientData, isSimulated, dispatchedTrigger }) => {
             isMounted = false;
             clearInterval(interval);
         };
-    }, [isSimulated, auth.user?.idToken, auth.patientId, dispatchedTrigger]);
+    }, [auth.user?.idToken, auth.patientId]);
 
-    // Define active mapping
-    const activeData = isSimulated ? {
-        patientId: patientData?.patient_id,
-        patientName: patientData?.name,
-        status: patientData?.status,
-        dispatched: patientData?.status === 'Meds Sent',
-        courierName: patientData?.courier_name || 'BlueDart Express',
-        trackingId: patientData?.tracking_id || 'CURI-7892341',
-        deliveryName: patientData?.name || 'Valued Patient',
-        deliveryphone: patientData?.deliveryphone || '9894275855',
-        deliveryAddress: patientData?.deliveryAddress || '123 Wellness Way, Green Sector',
-        deliveryState: patientData?.deliveryState || 'Karnataka',
-        deliveryPincode: patientData?.deliveryPincode || '560001',
-        message: patientData?.status === 'Meds Sent'
-            ? 'Your health supplements have been dispatched and are on the way!'
-            : 'Your order is being carefully prepared by our pharmacy team.'
-    } : trackingInfo;
+    const activeData = trackingInfo;
 
     const patient_id = activeData?.patientId || auth.patientId || patientData?.patient_id;
 
@@ -181,13 +154,8 @@ const OrderStatus = ({ patientData, isSimulated, dispatchedTrigger }) => {
     const { 
         dispatched, 
         courierName, 
-        trackingId, 
-        message,
-        deliveryName,
-        deliveryphone,
-        deliveryAddress,
-        deliveryState,
-        deliveryPincode
+        trackingId,
+        message
     } = activeData;
 
     return (

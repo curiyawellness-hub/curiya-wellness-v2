@@ -1,112 +1,59 @@
 import React from 'react';
 import Card from '../../ui/Card';
-import Button from '../../ui/Button';
 import { MapPin, CheckCircle, Edit2, Phone } from 'lucide-react';
 
 const SavedAddress = ({ data, onEdit }) => {
     return (
-        <Card className="glass-card" style={{
-            padding: '24px',
-            position: 'relative',
-            overflow: 'hidden',
-            background: 'var(--glass-bg)',
-            backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-            WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-            border: 'var(--glass-border)',
-            boxShadow: 'var(--glass-shadow)'
-        }}>
-            {/* Glossy Highlight */}
+        <Card style={{ padding: '20px', background: '#ffffff', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-card)' }}>
+            {/* Saved confirmation */}
             <div style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '40%',
-                background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.1) 60%, rgba(255, 255, 255, 0) 100%)',
-                pointerEvents: 'none',
-                zIndex: 1
-            }} />
-            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                marginBottom: '24px',
-                color: 'var(--color-primary-dark)',
-                background: 'rgba(255, 255, 255, 0.45)',
-                padding: '12px 16px',
-                borderRadius: '16px',
-                border: '1px solid rgba(255, 255, 255, 0.4)',
-                backdropFilter: 'blur(12px) saturate(140%)',
-                WebkitBackdropFilter: 'blur(12px) saturate(140%)',
-                boxShadow: '0 4px 12px rgba(45, 79, 68, 0.05)',
-                position: 'relative',
-                zIndex: 2
+                display: 'flex', alignItems: 'center', gap: '10px',
+                marginBottom: '20px', padding: '10px 14px',
+                background: 'rgba(63,100,55,0.06)',
+                borderRadius: '12px', border: '1px solid rgba(63,100,55,0.12)',
             }}>
-                <div style={{
-                    background: 'rgba(22, 163, 74, 0.1)',
-                    borderRadius: '50%',
-                    padding: '5px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#16a34a',
-                    border: '1px solid rgba(22, 163, 74, 0.2)'
-                }}>
-                    <CheckCircle size={18} />
+                <div style={{ background: 'rgba(63,100,55,0.12)', borderRadius: '50%', padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <CheckCircle size={16} color="#3f6437" />
                 </div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 500, letterSpacing: '0.01em' }}>Delivery Address Saved</h3>
+                <span style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--color-primary-dark)' }}>Delivery Address Saved</span>
             </div>
 
-            <div style={{
-                marginBottom: '28px',
-                padding: '0 4px',
-                position: 'relative',
-                zIndex: 2
-            }}>
-                <h4 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '8px', color: 'var(--color-primary-dark)' }}>{data.fullName}</h4>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-text-secondary)', marginBottom: '12px' }}>
-                    <Phone size={16} style={{ color: 'var(--color-primary-dark)', opacity: 0.9 }} />
-                    <span style={{ fontSize: '1rem', fontWeight: 600 }}>{data.phone}</span>
+            {/* Address details */}
+            <div style={{ marginBottom: '20px', padding: '0 2px' }}>
+                <h4 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '10px', color: 'var(--color-primary-dark)' }}>
+                    {data.fullName}
+                </h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <Phone size={15} color="#3f6437" opacity={0.8} />
+                    <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--color-primary-body)' }}>{data.phone}</span>
                 </div>
-                <div style={{ display: 'flex', gap: '10px', color: 'var(--color-text-secondary)', lineHeight: '1.5' }}>
-                    <MapPin size={18} style={{ minWidth: '18px', marginTop: '2px', color: 'var(--color-primary-dark)', opacity: 0.9 }} />
-                    <p style={{ fontSize: '0.95rem', fontWeight: 500 }}>{data.address}, {data.state} - {data.pincode}</p>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <MapPin size={16} color="#3f6437" opacity={0.8} style={{ minWidth: 16, marginTop: 2 }} />
+                    <p style={{ fontSize: '0.92rem', fontWeight: 500, color: 'var(--color-primary-body)', lineHeight: 1.5 }}>
+                        {data.address}, {data.state} - {data.pincode}
+                    </p>
                 </div>
             </div>
 
-            <Button
-                variant="secondary"
+            {/* Edit button — solid green with shadow */}
+            <button
                 onClick={onEdit}
                 style={{
-                    width: '100%',
-                    padding: '16px',
-                    borderRadius: '16px',
-                    border: '1px solid rgba(255, 255, 255, 0.4)',
-                    background: 'rgba(255, 255, 255, 0.35)',
-                    backdropFilter: 'blur(8px)',
-                    WebkitBackdropFilter: 'blur(8px)',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    transition: 'all 0.2s',
-                    position: 'relative',
-                    zIndex: 2
+                    width: '100%', padding: '14px',
+                    background: 'linear-gradient(180deg, #4a7a40 0%, #3f6437 100%)',
+                    color: '#ffffff', border: 'none', borderRadius: '50px',
+                    fontWeight: 700, fontSize: '0.95rem',
+                    cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                    boxShadow: '0 4px 16px rgba(63,100,55,0.30)',
+                    transition: 'all 0.2s ease',
                 }}
-                className="edit-button"
+                onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 8px 20px rgba(63,100,55,0.36)'; }}
+                onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 16px rgba(63,100,55,0.30)'; }}
             >
-                <Edit2 size={18} />
+                <Edit2 size={16} />
                 Edit Address
-            </Button>
-
-            <style>{`
-                .edit-button:hover {
-                    background: rgba(255, 255, 255, 0.5);
-                    transform: translateY(-1px);
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-                }
-            `}</style>
+            </button>
         </Card>
     );
 };

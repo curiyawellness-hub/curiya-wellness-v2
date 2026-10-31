@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import GreetingCard from '../components/features/home/GreetingCard';
 import ConsultationInfo from '../components/features/home/ConsultationInfo';
 import ContactModal from '../components/features/home/ContactModal';
-import { MessageCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { useAuth } from '../services/AuthContext';
 import GlobalShimmer from '../components/ui/GlobalShimmer';
 import QueryBanner from '../components/ui/QueryBanner';
@@ -11,11 +11,20 @@ import '../components/ui/shimmer.css';
 const pickFirst = (...values) => values.find((value) => value !== undefined && value !== null && value !== '');
 
 const Home = () => {
-    const { user, patientData, patientId, refreshData, loading, patientLoading, accessError } = useAuth();
+    const { user, patientData, patientId, refreshData, loading, patientLoading, accessError, lastSyncedAt, isDataFresh } = useAuth();
     const isFetching = useRef(false);
     const [isContactOpen, setIsContactOpen] = useState(false);
-    const [isManualRefreshing, setIsManualRefreshing] = useState(false);
-    const [lastUpdated, setLastUpdated] = useState(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    // Only changes after a successful load (set in AuthContext), never on a failed refresh
+    const lastUpdated = lastSyncedAt
+        ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '--';
+
+    // refreshData changes identity every time it updates the user, so read it from a
+    // ref — depending on it directly re-triggers this effect after each refresh (a loop).
+    const refreshDataRef = useRef(refreshData);
+    useEffect(() => {
+        refreshDataRef.current = refreshData;
+    }, [refreshData]);
 
     // Sync visibility and data
     useEffect(() => {
@@ -27,26 +36,17 @@ const Home = () => {
 
             isFetching.current = true;
             try {
-                await refreshData(isSilent);
-                setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+                await refreshDataRef.current(isSilent);
             } finally {
                 isFetching.current = false;
             }
         };
 
-        performRefresh(true); // Silent refresh on mount
-        // Note: Global refresh is handled by AuthContext interval
-    }, [user?.idToken, refreshData]);
-
-    const handleManualRefresh = async () => {
-        setIsManualRefreshing(true);
-        try {
-            await refreshData();
-            setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-        } finally {
-            setIsManualRefreshing(false);
-        }
-    };
+        // Silent refresh on mount, skipped if the data was loaded moments ago
+        // (opening the Home tab shouldn't hit n8n every time)
+        if (!isDataFresh()) performRefresh(true);
+        // Periodic refresh is handled by the AuthContext interval
+    }, [user?.idToken, isDataFresh]);
 
     const activeData = patientData || {};
 
@@ -104,7 +104,7 @@ const Home = () => {
 
     if ((loading || patientLoading) && !patientData) {
         return (
-            <div style={{ paddingBottom: '20px' }}>
+            <div>
                 <GlobalShimmer type="greeting" style={{ marginBottom: '16px' }} />
                 <GlobalShimmer type="card" count={2} />
             </div>
@@ -112,15 +112,14 @@ const Home = () => {
     }
 
     return (
-        <div style={{ paddingBottom: '20px' }}>
+        <div>
             {/* Non-blocking Connection Info */}
             {accessError && patientData && (
                 <div style={{
-                    background: 'rgba(217, 119, 6, 0.15)',
-                    backdropFilter: 'blur(20px)',
+                    background: '#fffbf0',
                     borderRadius: '16px',
                     padding: '10px 16px',
-                    marginBottom: '20px',
+                    marginBottom: '16px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px',
@@ -148,8 +147,8 @@ const Home = () => {
             </div>
 
             <div className="animate-slide-up" style={{ animationDelay: '0.3s' }}>
-                <QueryBanner 
-                    type="amber"
+                <QueryBanner
+                    type="green"
                     title="Have a question about your care?"
                     buttonText="Talk to us"
                     onClick={() => setIsContactOpen(true)}
@@ -160,8 +159,8 @@ const Home = () => {
             <p style={{
                 textAlign: 'center',
                 fontSize: '0.75rem',
-                color: 'rgba(255,255,255,0.6)',
-                marginTop: '24px',
+                color: 'var(--color-text-muted)',
+                marginTop: '12px',
                 fontStyle: 'italic'
             }}>
                 Last Synchronized: {lastUpdated}

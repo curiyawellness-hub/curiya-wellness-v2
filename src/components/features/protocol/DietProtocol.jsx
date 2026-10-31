@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Card from '../../ui/Card';
 import HeroBanner from '../../ui/HeroBanner';
-import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle } from 'lucide-react';
+import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
+import { buildClinicWhatsAppUrl } from '../../../config/contact';
 import GlobalShimmer from '../../ui/GlobalShimmer';
 import '../../ui/shimmer.css';
 import {
-    fetchFromPatientWebhook
+    fetchFromPatientWebhook,
+    fetchPatientFile
 } from '../../../services/patientApi';
 
 const heroSurfaceStyle = {
@@ -38,6 +40,7 @@ const DietProtocol = ({ onBack }) => {
     const [dietData, setDietData] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
+    const [fileAction, setFileAction] = useState(null); // 'view' | 'download' while the PDF loads
 
     const fetchDietData = async (isSilent = false) => {
         if (!isSilent) setIsLoading(true);
@@ -49,13 +52,8 @@ const DietProtocol = ({ onBack }) => {
             // Handle different payload formats from n8n
             let diet = null;
             if (data?.status === 'ready' || data?.diet_ready) {
-                const pid = data.patient_id || patientId;
-                // Override URLs with the new /diet webhook path provided by the user
-                diet = {
-                    ...data,
-                    pdf_url: `https://n8n.curiyawellness.com/webhook/diet?patient_id=${pid}&type=view`,
-                    download_url: `https://n8n.curiyawellness.com/webhook/diet?patient_id=${pid}&type=download`
-                };
+                // The PDF itself is fetched with sign-in from the /diet webhook (see openDietFile)
+                diet = { ...data, has_pdf: true };
             } else if (data?.success && data.diet) {
                 diet = data.diet;
             } else if (data?.success && data.data) {
@@ -68,7 +66,7 @@ const DietProtocol = ({ onBack }) => {
         } catch (err) {
             console.error('Failed to fetch diet plan:', err);
             if (!isSilent) {
-                setError('Unable to load diet plan. Please try again later.');
+                setError("We couldn't load your diet plan. Please try again.");
             }
         } finally {
             if (!isSilent) setIsLoading(false);
@@ -90,23 +88,41 @@ const DietProtocol = ({ onBack }) => {
         };
     }, [patientData, patientId, user?.idToken]);
 
-    const handleViewPDF = () => {
-        if (dietData?.pdf_url) {
-            window.open(dietData.pdf_url, '_blank');
+    const openDietFile = async (type) => {
+        if (!dietData?.has_pdf || fileAction) return;
+
+        // Open the tab now, while still inside the tap, so phones don't block it as a pop-up
+        const viewer = type === 'view' ? window.open('', '_blank') : null;
+        setFileAction(type);
+
+        try {
+            const blob = await fetchPatientFile('diet', auth, { type });
+            const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+
+            if (viewer) {
+                viewer.location.href = url;
+            } else {
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `Diet_Plan_${patientId || 'Patient'}.pdf`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
+        } catch (err) {
+            console.error('Failed to open diet plan:', err);
+            viewer?.close();
+            if (!/session expired/i.test(err?.message || '')) {
+                alert("We couldn't open your diet plan. Please try again.");
+            }
+        } finally {
+            setFileAction(null);
         }
     };
 
-    const handleDownload = () => {
-        const url = dietData?.download_url || dietData?.pdf_url;
-        if (url) {
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `Diet_Plan_${patientId || 'Patient'}.pdf`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        }
-    };
+    const handleViewPDF = () => openDietFile('view');
+    const handleDownload = () => openDietFile('download');
 
     const renderHeroBanner = (isLoadingCount = false) => (
         <HeroBanner
@@ -114,13 +130,13 @@ const DietProtocol = ({ onBack }) => {
             label="NUTRITION PLAN"
             onBack={onBack}
             backText="Back to Protocol"
-            badge={isLoadingCount ? "--" : (dietData ? "Ready to view" : "No Plan")}
+            badge={isLoadingCount || (error && !dietData) ? "--" : (dietData ? "Ready to view" : "No Plan")}
         />
     );
 
     if (isLoading && !dietData) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 {renderHeroBanner(true)}
                 <div style={{ padding: '20px' }}>
                     <GlobalShimmer type="card" count={2} />
@@ -130,9 +146,44 @@ const DietProtocol = ({ onBack }) => {
         );
     }
 
+    // Loading failed → say so, instead of the "plan is being prepared" view
+    if (error && !dietData) {
+        return (
+            <div>
+                {renderHeroBanner()}
+                <div style={{
+                    padding: '32px 20px',
+                    borderRadius: '20px',
+                    textAlign: 'center',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '8px',
+                    ...heroSurfaceStyle
+                }}>
+                    <HeroSurfaceDecorations />
+                    <AlertCircle size={32} style={{ color: '#1B4332', opacity: 0.7, position: 'relative', zIndex: 1 }} />
+                    <p style={{ fontWeight: 600, color: '#1B4332', margin: 0, position: 'relative', zIndex: 1 }}>
+                        Could not load diet plan
+                    </p>
+                    <p style={{ fontSize: '0.85rem', color: '#2D6A4F', opacity: 0.7, margin: 0, position: 'relative', zIndex: 1 }}>
+                        {error}
+                    </p>
+                    <button
+                        onClick={() => fetchDietData()}
+                        className="btn-primary"
+                        style={{ width: 'auto', margin: '8px auto 0', padding: '10px 22px', fontSize: '0.9rem', position: 'relative', zIndex: 1 }}
+                    >
+                        <RefreshCw size={15} /> Try again
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     if (!dietData) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 {renderHeroBanner()}
                 <div style={{
                     padding: '40px 24px',
@@ -176,7 +227,7 @@ const DietProtocol = ({ onBack }) => {
     }
 
     return (
-        <div style={{ paddingBottom: '100px' }}>
+        <div>
             {renderHeroBanner()}
 
             <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
@@ -273,7 +324,7 @@ const DietProtocol = ({ onBack }) => {
                         position: 'relative',
                         zIndex: 1
                     }}>
-                        Open <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
+                        {fileAction === 'view' ? 'Opening…' : <>Open <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} /></>}
                     </div>
                 </div>
 
@@ -326,7 +377,7 @@ const DietProtocol = ({ onBack }) => {
                         position: 'relative',
                         zIndex: 1
                     }}>
-                        Save <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} />
+                        {fileAction === 'download' ? 'Saving…' : <>Save <ChevronLeft size={16} style={{ transform: 'rotate(180deg)' }} /></>}
                     </div>
                 </div>
             </div>
@@ -359,7 +410,7 @@ const DietProtocol = ({ onBack }) => {
                     </div>
 
                     <button 
-                        onClick={() => window.open('https://wa.me/919894275855', '_blank')}
+                        onClick={() => window.open(buildClinicWhatsAppUrl(), '_blank')}
                         style={{
                             background: 'rgba(230, 119, 0, 0.05)',
                             border: '1.2px solid rgba(230, 119, 0, 0.4)',

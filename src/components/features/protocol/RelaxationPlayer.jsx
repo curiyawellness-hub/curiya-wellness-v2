@@ -1,15 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Card from '../../ui/Card';
 import HeroBanner from '../../ui/HeroBanner';
-import { Play, Pause, SkipBack, SkipForward, ChevronLeft, Loader } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, ChevronLeft, Loader, RefreshCw } from 'lucide-react';
 import { useAudio } from '../../../services/GlobalAudioContext';
 import WaveVisualizer from './WaveVisualizer';
 import TrackCard from './TrackCard';
 import GlobalShimmer from '../../ui/GlobalShimmer';
 import '../../ui/shimmer.css';
 
-const EmptyState = ({ onBack }) => (
-    <div style={{ paddingBottom: '40px' }}>
+const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
+    <div>
         <HeroBanner
             title="Sleep & recovery"
             label="AUDIO SESSIONS"
@@ -19,34 +19,19 @@ const EmptyState = ({ onBack }) => (
         />
         
         <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            <Card className="hero-card" style={{
+            <Card style={{
                 textAlign: 'center',
                 padding: '60px 24px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                border: 'var(--glass-border)',
-                boxShadow: 'var(--glass-shadow)',
+                background: '#ffffff',
+                border: '1px solid var(--color-border)',
+                boxShadow: 'var(--shadow-card)',
                 borderRadius: '24px',
-                position: 'relative',
-                overflow: 'hidden'
             }}>
-                {/* Hero-style inner top highlight */}
-                <div style={{
-                    pointerEvents: 'none',
-                    position: 'absolute',
-                    top: 0, left: 0, right: 0,
-                    height: '40%',
-                    background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 60%, rgba(255, 255, 255, 0.0) 100%)',
-                    borderRadius: '24px 24px 0 0',
-                    zIndex: 1
-                }} />
-
-                <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
                     <div style={{
                         width: '80px',
                         height: '80px',
@@ -67,18 +52,30 @@ const EmptyState = ({ onBack }) => (
                         marginBottom: '12px', 
                         fontWeight: 600,
                         fontSize: '1.25rem' 
-                    }}>No audio sessions available</h2>
-                    <p style={{ 
-                        fontFamily: 'var(--font-body)', 
-                        color: '#2D5E44', 
-                        opacity: 0.7, 
-                        maxWidth: '260px', 
-                        lineHeight: 1.6, 
+                    }}>{error ? 'Could not load sessions' : 'No audio sessions available'}</h2>
+                    <p style={{
+                        fontFamily: 'var(--font-body)',
+                        color: '#2D5E44',
+                        opacity: 0.7,
+                        maxWidth: '260px',
+                        lineHeight: 1.6,
                         fontSize: '0.95rem',
                         fontWeight: 400
                     }}>
-                        We couldn't load any relaxation tracks right now. Please check back later.
+                        {error
+                            ? "We couldn't load your sessions. Please try again."
+                            : 'Your relaxation sessions will appear here once they are added. Please check back later.'}
                     </p>
+                    {error && (
+                        <button
+                            onClick={onRetry}
+                            disabled={isRetrying}
+                            className="btn-primary"
+                            style={{ width: 'auto', margin: '20px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
+                        >
+                            <RefreshCw size={15} /> {isRetrying ? 'Trying…' : 'Try again'}
+                        </button>
+                    )}
                 </div>
             </Card>
         </div>
@@ -93,9 +90,8 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
         currentTime,
         duration,
         isLoading,
-        error,
+        audioError,
         playTrack,
-        togglePlay,
         stop,
         seek,
         refreshPlaylist,
@@ -103,6 +99,19 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
     } = audioContext;
 
     const playlist = (contextPlaylist && contextPlaylist.length > 0) ? contextPlaylist : (mockPlaylist || []);
+    // Only treat a load failure as an error when there are no tracks to play —
+    // a failed background refresh shouldn't lock an already-loaded player
+    const error = playlist.length === 0 ? audioError : null;
+    const [isRetrying, setIsRetrying] = useState(false);
+
+    const handleRetry = async () => {
+        setIsRetrying(true);
+        try {
+            await refreshPlaylist();
+        } finally {
+            setIsRetrying(false);
+        }
+    };
 
     const [localTrackIndex, setLocalTrackIndex] = useState(0);
     const carouselRef = useRef(null);
@@ -157,7 +166,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
 
     const handleSelectTrack = (idx) => {
         setLocalTrackIndex(idx);
-        if (playlist[idx]) togglePlay(playlist[idx]);
+        if (playlist[idx]) playTrack(playlist[idx]);
     };
 
     const formatTime = (time) => {
@@ -180,18 +189,20 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
 
     const progressPercent = duration ? (currentTime / duration) * 100 : 0;
 
-    const isThisTrackPlaying = isPlaying &&
-        (currentTrack?.src === activeTrack?.src || currentTrack?.id === activeTrack?.id || currentTrack?.title === activeTrack?.title);
+    // Match by audio link only — tracks may have no id/title, and undefined === undefined
+    // would mark the wrong track as playing (same rule as playTrack in GlobalAudioContext)
+    const isThisTrackPlaying = isPlaying && !!currentTrack && !!activeTrack &&
+        (currentTrack.src || currentTrack.url) === (activeTrack.src || activeTrack.url);
 
     // If loading AND no playlist, we still want to show the frame + hero top bar
     const isActuallyLoading = isLoading && (!playlist || playlist.length === 0);
 
     if (!isLoading && (!playlist || !Array.isArray(playlist) || playlist.length === 0)) {
-        return <EmptyState onBack={onBack} />;
+        return <EmptyState onBack={onBack} error={error} onRetry={handleRetry} isRetrying={isRetrying} />;
     }
 
     return (
-        <div style={{ paddingBottom: '40px' }}>
+        <div>
             <HeroBanner
                 title="Sleep & recovery"
                 label="AUDIO SESSIONS"
@@ -201,7 +212,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
             />
 
             <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
-                <Card className="hero-card" style={{
+                <Card style={{
                     textAlign: 'center',
                     padding: '16px 0',
                     minHeight: '580px',
@@ -210,33 +221,21 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                     alignItems: 'center',
                     position: 'relative',
                     overflow: 'hidden',
-                    background: 'linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%)',
-                    backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-                    border: 'var(--glass-border)',
-                    boxShadow: 'var(--glass-shadow)',
+                    background: '#ffffff',
+                    border: '1px solid var(--color-border)',
+                    boxShadow: 'var(--shadow-card)',
                     borderRadius: '24px'
                 }}>
-                    {/* Hero-style inner top highlight */}
-                    <div style={{
-                        pointerEvents: 'none',
-                        position: 'absolute',
-                        top: 0, left: 0, right: 0,
-                        height: '40%',
-                        background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 60%, rgba(255, 255, 255, 0.0) 100%)',
-                        borderRadius: '24px 24px 0 0',
-                        zIndex: 1
-                    }} />
 
                     {isActuallyLoading ? (
-                        <div style={{ width: '100%', padding: '20px', position: 'relative', zIndex: 2 }}>
+                        <div style={{ width: '100%', padding: '20px' }}>
                             <GlobalShimmer type="greeting" style={{ height: '220px', borderRadius: '30px', margin: '0 auto 20px' }} />
                             <GlobalShimmer type="row" count={1} style={{ width: '60%', margin: '0 auto 8px' }} />
                             <GlobalShimmer type="row" count={1} style={{ width: '40%', margin: '0 auto 20px' }} />
                             <GlobalShimmer type="card" count={2} />
                         </div>
                     ) : (
-                        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative', zIndex: 2 }}>
+                        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                             {/* Wave Visualizer */}
                             <WaveVisualizer isPlaying={isThisTrackPlaying} />
 

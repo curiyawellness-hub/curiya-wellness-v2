@@ -2,38 +2,57 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
 
 :root {
-  /* Premium iOS-Style Typography */
-  --color-primary-dark: #1b4332;
-  /* Headings / titles */
-  --color-primary-body: #2d6a4f;
-  /* Body text */
-  --color-secondary: #52b788;
-  /* Labels / captions */
-  --color-text-secondary: #2d6a4f;
-  --color-text-muted: #52b788;
+  /* Page & Surface */
+  --color-bg: #eef6ea;
+  --color-surface: #ffffff;
+  --color-surface-2: #f5faf3;
 
-  /* Premium Button Gradient System */
-  --color-btn-top: #2D6A4F;
-  --color-btn-bottom: #1B4332;
-  --color-btn-hover: #40916C;
-  --color-btn-pressed: #0d3922;
+  /* Brand & Header */
+  --color-header: #2a5225;
+  --color-primary: #3f6437;
+  --color-primary-light: #5a8a50;
 
-  /* Icon Color */
-  --color-icon: #2C7650;
-  --color-primary: #1b4332;
+  /* Text — dark green system */
+  --color-primary-dark: #1a3d18;
+  --color-primary-body: #2d5a27;
+  --color-secondary: #6b8f68;
+  --color-text-secondary: #6b8f68;
+  --color-text-muted: #9ab897;
 
-  /* Unified Glass Design System (Matching Header) */
-  --glass-bg: rgba(255, 255, 255, 0.12);
-  --glass-blur: 32px;
-  --glass-border: 1px solid rgba(255, 255, 255, 0.28);
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  --glass-saturate: 180%;
+  /* Icon bubbles */
+  --color-icon: #3f6437;
+  --color-icon-bg: rgba(63, 100, 55, 0.10);
+
+  /* Buttons */
+  --color-btn-top: #4a7a40;
+  --color-btn-bottom: #3f6437;
+  --color-btn-hover: #4e8044;
+  --color-btn-pressed: #2d4a25;
+
+  /* Borders & Shadows */
+  --color-border: rgba(63, 100, 55, 0.12);
+  --shadow-card: 0 2px 12px rgba(63, 100, 55, 0.08), 0 1px 3px rgba(0,0,0,0.04);
+  --shadow-card-hover: 0 8px 24px rgba(63, 100, 55, 0.14), 0 2px 6px rgba(0,0,0,0.06);
+
+  /* Backward-compatible aliases (old glass vars → solid equivalents) */
+  --glass-bg: var(--color-surface);
+  --glass-blur: 0px;
+  --glass-border: 1px solid var(--color-border);
+  --glass-shadow: var(--shadow-card);
+  --glass-saturate: 100%;
 
   /* Layout */
   --radius-lg: 20px;
-  --radius-md: 20px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
   --radius-pill: 50px;
   --spacing-lg: 24px;
+
+  /* Floating bottom nav — every page reserves the same space above it */
+  --nav-height: 60px;
+  --nav-bottom: 28px;
+  --nav-gap: 24px;
+  --page-bottom-space: calc(var(--nav-height) + var(--nav-bottom) + var(--nav-gap) + env(safe-area-inset-bottom, 0px));
 
   --font-heading: 'Chillax', sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -47,58 +66,32 @@
 }
 
 html {
-  /* Fallback green so there's never a white flash */
-  background: #c8e6c9;
+  background: var(--color-bg);
   min-height: 100%;
 }
 
-#root {
-  position: relative;
-  z-index: 10;
-  min-height: 100vh;
-  background: transparent;
-}
-
 body {
-  background: transparent;
+  background: var(--color-bg);
   color: var(--color-primary-body);
   font-family: var(--font-body);
   font-weight: 400;
   line-height: 1.5;
   min-height: 100vh;
-  position: relative;
   overflow-x: hidden;
 }
 
-/* Faint Radial Light Glow Behind Cards - removed to prevent blocking wave */
-
-/* Standard Flowing Green Wave Background - Fixed to cover whole screen smoothly */
 body::after {
-  content: '';
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image: url('/src/assets/green_wave_bg.jpg');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  opacity: 1;
-  pointer-events: none;
-  z-index: -1;
+  display: none;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
+#root {
+  min-height: 100vh;
+  background: transparent;
+}
+
+h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: 600;
-  /* 600-700 */
   color: var(--color-primary-dark);
   letter-spacing: -0.01em;
 }
@@ -107,176 +100,122 @@ p {
   margin-bottom: 0.5rem;
 }
 
+/* ── CONTAINER ── */
 .container {
   max-width: 480px;
   margin: 0 auto;
-  height: auto;
-  min-height: fit-content;
+  min-height: 100vh;
   position: relative;
   overflow-x: hidden;
-  padding-bottom: 80px;
-  /* Minimal clearance for BottomNav */
-  z-index: 1;
-  /* Above background pseudo-elements */
+  background: var(--color-bg);
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
 }
 
-/* 
-  GLASS CARDS (Layer 2)
-  - Frosted/milky glass — not see-through
-*/
+/* ── CARDS ── */
 .glass-card {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
   border-radius: var(--radius-lg);
   padding: var(--spacing-lg);
   position: relative;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   overflow: hidden;
 }
 
-/* Reusable frosted glass utility — canonical one-line class */
 .glass-frosted {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
 }
 
-/* Hero card - consistent with profile saved address styling */
+/* Hero/Greeting card — dark green panel */
 .hero-card {
-  background: linear-gradient(135deg, rgba(149, 213, 178, 0.28) 0%, rgba(183, 228, 199, 0.15) 50%, rgba(255, 255, 255, 0.12) 100%);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-}
-
-/* Text on wave (greeting etc) */
-.glass-text-on-wave {
-  color: white !important;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background: var(--color-header);
+  border: none;
+  box-shadow: none;
 }
 
 .page-container {
   background: transparent !important;
 }
 
-/* Inner Highlight Gradient removed */
+/* ── PAGE BOTTOM SPACING ──
+   Strip the trailing margin of the last element on every page (following the
+   chain of last children, ignoring <style> tags) so the gap above the bottom
+   nav is always exactly --nav-gap, whatever component a page ends with. */
+.page-content > :not(:has(~ :not(style, script))),
+.page-content > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))),
+.page-content > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))),
+.page-content > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))) > :not(:has(~ :not(style, script))) {
+  margin-bottom: 0 !important;
+}
 
-
-/* LAYER 3: MICRO GLASS BUBBLES (Icons) */
+/* ── ICON BUBBLE ── */
 .glass-bubble {
-  background: rgba(255, 255, 255, 0.4);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: var(--color-icon-bg);
+  border: 1px solid rgba(63, 100, 55, 0.18);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-primary-dark);
+  color: var(--color-primary);
   flex-shrink: 0;
 }
 
-/* 
-  PRIMARY BUTTON SYSTEM
-  - Solid Premium Green (No Translucency)
-  - Gradient Top-Down
-*/
+/* ── PRIMARY BUTTON ── */
 .btn-primary {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  color: var(--color-primary-dark);
-  border: var(--glass-border);
-
-  padding: 18px 24px;
-  border-radius: 32px;
+  background: linear-gradient(180deg, var(--color-btn-top) 0%, var(--color-btn-bottom) 100%);
+  color: #ffffff;
+  border: none;
+  padding: 16px 24px;
+  border-radius: var(--radius-pill);
   font-weight: 700;
   width: 100%;
-  font-size: 1.05rem;
+  font-size: 1rem;
   letter-spacing: 0.02em;
-
-  /* Premium Depth Shadow */
-  box-shadow: var(--glass-shadow);
-
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
+  box-shadow: 0 4px 16px rgba(63, 100, 55, 0.28);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  cursor: pointer;
+  position: relative;
   overflow: hidden;
 }
 
-/* Inner Glass Highlight - matching hero-card */
-.btn-primary::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 45%;
-  background: linear-gradient(180deg,
-      rgba(255, 255, 255, 0.45) 0%,
-      rgba(255, 255, 255, 0.12) 60%,
-      rgba(255, 255, 255, 0) 100%);
-  pointer-events: none;
-  z-index: 1;
-}
-
 .btn-primary:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, var(--color-btn-hover) 0%, var(--color-btn-top) 100%);
   transform: translateY(-1px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px rgba(63, 100, 55, 0.34);
 }
 
 .btn-primary:active {
   transform: scale(0.98);
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(63, 100, 55, 0.18);
 }
 
-/* Navigation Pill - Stronger Glass */
+/* ── BOTTOM NAV PILL ── */
 .nav-pill {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  background: var(--color-header);
+  border: none;
   border-radius: var(--radius-pill);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22), 0 2px 8px rgba(0, 0, 0, 0.12);
   overflow: hidden;
 }
 
-/* 
-  ANIMATION SYSTEM
-  - action-card: Lift on hover, press on active
-  - slide-up: Smooth entry for page elements
-*/
+/* ── ANIMATION ── */
 .action-card {
-  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease !important;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.25s ease !important;
   backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transform-style: preserve-3d;
-  border-radius: 20px !important;
-  transform: translateZ(0);
-  overflow: hidden !important;
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-  mask-image: radial-gradient(white, black);
+  border-radius: var(--radius-lg) !important;
 }
 
 .action-card:hover {
-  transform: translateY(-2px) translateZ(0) !important;
-  box-shadow: 0 10px 24px rgba(27, 67, 50, 0.12) !important;
-  z-index: 2;
-  border-radius: 20px !important;
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-  mask-image: radial-gradient(white, black);
+  transform: translateY(-2px) !important;
+  box-shadow: var(--shadow-card-hover) !important;
 }
 
 .action-card:active {
@@ -285,28 +224,19 @@ p {
 }
 
 .animate-slide-up {
-  animation: slideUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation: slideUp 0.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
   will-change: transform, opacity;
 }
 
 @keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(15px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes pulse-white {
-  0% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(1.2); }
+  0%   { opacity: 1; transform: scale(1); }
+  50%  { opacity: 0.4; transform: scale(1.2); }
   100% { opacity: 1; transform: scale(1); }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 0px;
-}
+::-webkit-scrollbar { width: 0px; }

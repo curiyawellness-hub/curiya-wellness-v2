@@ -1,18 +1,11 @@
-const N8N_WEBHOOK_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-const INTERNAL_AUTH_SECRET = import.meta.env.VITE_AUTHORIZATION_SECRET || 'curiya_portal_secret_2026';
+import { jwtDecode } from 'jwt-decode';
 
-const WEBHOOK_PATH_ALIASES = {
-    'fetch-patient': ['fetch-patient', 'patient', 'fetch-patient-data'],
-    'fetch-medicines': ['fetch-medicines', 'medicines', 'get-medicines'],
-    'patient-reports': ['patient-reports', 'reports', 'get-reports'],
-    'patient/report/upload': ['patient/report/upload', 'upload-report'],
-    'patient/report/results': ['patient/report/results', 'get-report-results', 'report-results'],
-    'patient/report/delete': ['patient/report/delete', 'delete-report'],
-    'patient-diet': ['patient-diet', 'diet', 'get-diet'],
-    'diet': ['diet', 'view-download-diet'],
-    'yoga-sync': ['yoga-sync', 'yoga', 'get-yoga'],
-    'audio/sessions': ['audio/sessions']
-};
+const N8N_WEBHOOK_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const INTERNAL_AUTH_SECRET = import.meta.env.VITE_AUTHORIZATION_SECRET || '';
+
+// Every path the app calls is the exact Webhook path of its n8n workflow (checked
+// against the exported workflows). There are no fallback addresses: an unknown
+// path would only ever fail, or reach the wrong workflow.
 
 /**
  * Normalizes a patient ID to string and removes any leading '#' or whitespace.
@@ -74,7 +67,7 @@ export const parseJsonSafely = (text) => {
     if (!text || !text.trim()) return null;
     try {
         return JSON.parse(text);
-    } catch (e) {
+    } catch {
         return null;
     }
 };
@@ -113,15 +106,6 @@ export const buildIdentityParams = (identity, extras = {}) => {
 };
 
 /**
- * Given a canonical path, returns all known aliases/candidates.
- */
-export const getWebhookPathCandidates = (path) => {
-    const sanitizedPath = String(path || '').replace(/^\/+/, '');
-    const aliases = WEBHOOK_PATH_ALIASES[sanitizedPath] || [];
-    return [...new Set([sanitizedPath, ...aliases].filter(Boolean))];
-};
-
-/**
  * Builds a basic webhook URL for a specific path and extra params.
  */
 export const buildWebhookUrl = (path, extras = {}) => {
@@ -153,24 +137,6 @@ export const buildPatientScopedUrl = (path, identity, extras = {}) => {
 };
 
 /**
- * Returns list of candidate URLs for a patient-scoped request.
- */
-export const buildPatientScopedCandidateUrls = (path, identity, extras = {}) => (
-    getWebhookPathCandidates(path).map((candidatePath) => (
-        buildPatientScopedUrl(candidatePath, identity, extras)
-    ))
-);
-
-/**
- * Returns list of candidate URLs for a general webhook request.
- */
-export const buildWebhookCandidateUrls = (path, extras = {}) => (
-    getWebhookPathCandidates(path).map((candidatePath) => (
-        buildWebhookUrl(candidatePath, extras)
-    ))
-);
-
-/**
  * Internal Auth Headers for n8n communication.
  */
 export const getInternalAuthHeaders = () => ({
@@ -178,11 +144,42 @@ export const getInternalAuthHeaders = () => ({
 });
 
 /**
- * Robust fetch helper that iterates through candidates and handles auth/tokens.
+ * Fired on window when the Google ID token has expired or n8n rejects it.
+ * AuthContext listens for it and signs the user out with a clear message.
+ */
+export const SESSION_EXPIRED_EVENT = 'curiya:session-expired';
+
+export const notifySessionExpired = () => {
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+};
+
+/**
+ * True when a Google ID token is past its expiry (with a 30s safety margin).
+ * The dev-only mock token never expires.
+ */
+export const isTokenExpired = (idToken) => {
+    if (!idToken || idToken === 'mock-token') return false;
+    try {
+        const { exp } = jwtDecode(idToken);
+        return !exp || exp * 1000 <= Date.now() + 30 * 1000;
+    } catch {
+        return true;
+    }
+};
+
+/**
+ * True when an n8n response means the ID token was rejected.
+ */
+export const isTokenRejected = (status, payload) => (
+    status === 403 && /idtoken/i.test(String(payload?.reason || payload?.error || ''))
+);
+
+/**
+ * Fetch helper for an n8n webhook path; handles auth headers and expired tokens.
  */
 export const fetchFromWebhook = async (path, options = {}) => {
-    const { 
-        method = 'GET', 
+    const {
+        method = 'GET',
         extras = {}, 
         bodyExtras = {},
         identity = {},
@@ -190,62 +187,56 @@ export const fetchFromWebhook = async (path, options = {}) => {
         cache = 'no-store'
     } = options;
 
-    // For destructive methods, only try the first (canonical) candidate
-    const isDestructive = ['DELETE', 'POST', 'PUT', 'PATCH'].includes(method.toUpperCase());
-    const candidates = isDestructive ? [getWebhookPathCandidates(path)[0]] : getWebhookPathCandidates(path);
-    
-    let lastError = null;
+    const normalizedMethod = method.toUpperCase();
 
-    for (const candidatePath of candidates) {
-        try {
-            // Build the URL with identity params in query if GET
-            const requestExtras = method === 'GET' 
-                ? buildIdentityParams(identity, extras) 
-                : extras;
-            
-            const url = buildWebhookUrl(candidatePath, requestExtras);
-            
-            // Build the request init
-            const init = {
-                method,
-                cache,
-                headers: {
-                    ...getInternalAuthHeaders(),
-                    ...headers
-                }
-            };
-
-            if (cache === 'no-store') {
-                init.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
-                init.headers['Pragma'] = 'no-cache';
-            }
-
-            // Add body if not GET
-            if (method !== 'GET') {
-                init.headers['Content-Type'] = 'application/json';
-                init.body = JSON.stringify(buildIdentityParams(identity, bodyExtras));
-            }
-
-            console.log(`Trying webhook candidate: ${method} ${url}`);
-            const response = await fetch(url, init);
-            const text = await response.text();
-            const payload = parseJsonSafely(text);
-
-            if (!response.ok) {
-                // If 404/405, try next candidate
-                if (response.status === 404 || response.status === 405) {
-                    continue;
-                }
-                throw new Error(`Webhook failed with status ${response.status}: ${text}`);
-            }
-
-            return payload;
-        } catch (err) {
-            lastError = err;
-        }
+    // Don't send requests n8n is guaranteed to reject — end the session instead
+    if (isTokenExpired(identity?.idToken)) {
+        notifySessionExpired();
+        throw new Error('Session expired. Please sign in again.');
     }
 
-    throw lastError || new Error(`No reachable candidates for path: ${path}`);
+    // Some n8n DELETE workflows read from the query string instead of the body,
+    // so we include identity and extras in the URL for GET and DELETE requests.
+    const requestExtras = (normalizedMethod === 'GET' || normalizedMethod === 'DELETE')
+        ? buildIdentityParams(identity, extras)
+        : extras;
+
+    const url = buildWebhookUrl(path, requestExtras);
+
+    // Build the request init
+    const init = {
+        method: normalizedMethod,
+        cache,
+        headers: {
+            ...getInternalAuthHeaders(),
+            ...headers
+        }
+    };
+
+    if (cache === 'no-store') {
+        init.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+        init.headers['Pragma'] = 'no-cache';
+    }
+
+    // Add body if not GET
+    if (normalizedMethod !== 'GET') {
+        init.headers['Content-Type'] = 'application/json';
+        init.body = JSON.stringify(buildIdentityParams(identity, bodyExtras));
+    }
+
+    const response = await fetch(url, init);
+    const text = await response.text();
+    const payload = parseJsonSafely(text);
+
+    if (!response.ok) {
+        if (isTokenRejected(response.status, payload) && identity?.idToken !== 'mock-token') {
+            notifySessionExpired();
+            throw new Error('Session expired. Please sign in again.');
+        }
+        throw new Error(`Webhook failed with status ${response.status}: ${text}`);
+    }
+
+    return payload;
 };
 
 /**
@@ -264,6 +255,40 @@ export const fetchFromPatientWebhook = async (path, authContext, options = {}) =
         ...options,
         identity
     });
+};
+
+/**
+ * Fetches a private file (e.g. the diet PDF) as a Blob. A plain link can't carry
+ * the auth header, so files are fetched here and opened from memory instead.
+ */
+export const fetchPatientFile = async (path, authContext, extras = {}) => {
+    const { user, patientData, patientId } = authContext;
+    const identity = resolvePatientIdentity(patientData, user, { patient_id: patientId });
+
+    if (user?.idToken) {
+        identity.idToken = user.idToken;
+    }
+
+    if (isTokenExpired(identity.idToken)) {
+        notifySessionExpired();
+        throw new Error('Session expired. Please sign in again.');
+    }
+
+    const response = await fetch(buildPatientScopedUrl(path, identity, extras), {
+        cache: 'no-store',
+        headers: getInternalAuthHeaders()
+    });
+
+    if (!response.ok) {
+        const payload = parseJsonSafely(await response.text());
+        if (isTokenRejected(response.status, payload) && identity.idToken !== 'mock-token') {
+            notifySessionExpired();
+            throw new Error('Session expired. Please sign in again.');
+        }
+        throw new Error(`File request failed with status ${response.status}`);
+    }
+
+    return response.blob();
 };
 
 /**
@@ -355,9 +380,11 @@ export const getTrackingDetails = async (idToken, patientId) => {
         throw new Error('User token or patient ID missing');
     }
 
+    if (isTokenExpired(idToken)) {
+        throw new Error('FORBIDDEN');
+    }
+
     const url = `${N8N_WEBHOOK_BASE}/get-tracking`;
-    
-    console.log(`Trying webhook candidate: POST ${url}`);
     const response = await fetch(url, {
         method: 'POST',
         headers: {

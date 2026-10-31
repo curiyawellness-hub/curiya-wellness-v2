@@ -2,10 +2,6 @@ import React from 'react';
 import { ChevronLeft } from 'lucide-react';
 import Card from './Card';
 
-/**
- * HeroBanner - A unified header component for all pages.
- * Features premium glassmorphism, glossy highlight, and decorative background circles.
- */
 const HeroBanner = ({
     title,
     label,
@@ -13,65 +9,47 @@ const HeroBanner = ({
     backText = "Back",
     subtitle = null,
     badge = null,
-    height = '165px',
-    marginBottom = '20px',
+    height = '170px',
+    marginBottom = '16px',
     style = {},
     children = null
 }) => {
-    const colors = {
-        primary: '#1B4332',
-        secondary: 'rgba(27,67,50,0.45)',
-        accent: '#2D6A4F'
-    };
-
     return (
         <Card className="hero-card" style={{
-            height: height,
-            borderRadius: '24px',
+            height,
+            marginBottom,
+            /* Flush with header — flat top, curved bottom, edge-to-edge */
+            borderRadius: '0 0 28px 28px',
+            marginLeft: '-16px',
+            marginRight: '-16px',
+            marginTop: 0,
             position: 'relative',
             overflow: 'hidden',
-            marginBottom: marginBottom,
-            background: 'var(--glass-bg)',
-            backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-            WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
-            border: 'var(--glass-border)',
-            boxShadow: 'var(--glass-shadow)',
             ...style
         }}>
+            {/* Decorative circles */}
+            <div style={{ position: 'absolute', width: '220px', height: '220px', top: '-80px', right: '-60px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.08)', pointerEvents: 'none' }} />
+            <div style={{ position: 'absolute', width: '140px', height: '140px', top: '-20px', right: '-20px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.06)', pointerEvents: 'none' }} />
+            <div style={{ position: 'absolute', width: '90px', height: '90px', bottom: '-20px', left: '-20px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.05)', pointerEvents: 'none' }} />
 
-            {/* Decorative Background Circles */}
-            <div style={{ position: 'absolute', width: '200px', height: '200px', top: '-60px', right: '-60px', borderRadius: '50%', border: '1px solid rgba(27,67,50,0.08)', pointerEvents: 'none' }} />
-            <div style={{ position: 'absolute', width: '130px', height: '130px', top: '-15px', right: '-15px', borderRadius: '50%', border: '1px solid rgba(27,67,50,0.06)', pointerEvents: 'none' }} />
-            <div style={{ position: 'absolute', width: '80px', height: '80px', bottom: '-15px', left: '-15px', borderRadius: '50%', border: '1px solid rgba(27,67,50,0.08)', pointerEvents: 'none' }} />
-
-            {/* Content Layer */}
-            <div style={{ 
-                position: 'absolute', 
-                inset: 0, 
-                padding: '16px 18px', 
-                display: 'flex', 
-                flexDirection: 'column', 
-                justifyContent: 'space-between', 
-                zIndex: 2 
+            {/* Content */}
+            <div style={{
+                position: 'absolute', inset: 0, padding: '16px 20px',
+                display: 'flex', flexDirection: 'column', justifyContent: 'space-between', zIndex: 2
             }}>
-                {/* Top Row: Back Button */}
+                {/* Top: Back button */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     {onBack ? (
                         <button
                             onClick={onBack}
                             style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                background: 'rgba(27,67,50,0.08)',
-                                border: '1px solid rgba(27,67,50,0.12)',
-                                borderRadius: '20px',
-                                padding: '6px 12px',
-                                cursor: 'pointer',
-                                fontSize: '12px',
-                                fontWeight: 600,
-                                color: colors.primary,
-                                alignSelf: 'flex-start'
+                                display: 'inline-flex', alignItems: 'center', gap: '5px',
+                                background: 'rgba(255,255,255,0.14)',
+                                border: '1px solid rgba(255,255,255,0.28)',
+                                borderRadius: '20px', padding: '6px 13px',
+                                cursor: 'pointer', fontSize: '12px', fontWeight: 600,
+                                color: 'rgba(255,255,255,0.95)',
+                                backdropFilter: 'blur(8px)',
                             }}
                         >
                             <ChevronLeft size={12} strokeWidth={2.5} />
@@ -80,38 +58,29 @@ const HeroBanner = ({
                     ) : <div />}
                 </div>
 
-                {/* Bottom Row: Title and Info */}
+                {/* Bottom: Title and badge */}
                 <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                    <div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                         {label && (
-                            <div style={{ 
-                                fontFamily: 'var(--font-body)', 
-                                fontSize: '10px', 
-                                fontWeight: 600, 
-                                textTransform: 'uppercase', 
-                                letterSpacing: '0.15em', 
-                                color: colors.secondary, 
-                                marginBottom: '4px' 
+                            <div style={{
+                                fontFamily: 'var(--font-body)', fontSize: '10px', fontWeight: 600,
+                                textTransform: 'uppercase', letterSpacing: '0.15em',
+                                color: 'rgba(255,255,255,0.55)', marginBottom: '4px'
                             }}>
                                 {label}
                             </div>
                         )}
-                        <div style={{ 
-                            fontFamily: 'var(--font-heading)', 
-                            fontSize: title && title.length > 20 ? '22px' : '26px', 
-                            fontWeight: 600, 
-                            color: colors.primary, 
-                            lineHeight: 1.1 
+                        <div style={{
+                            fontFamily: 'var(--font-heading)',
+                            fontSize: title && title.length > 22 ? '20px' : '24px',
+                            fontWeight: 600, color: '#ffffff', lineHeight: 1.15
                         }}>
                             {title}
                         </div>
                         {subtitle && (
-                            <div style={{ 
-                                fontSize: '12px', 
-                                color: colors.accent, 
-                                marginTop: '4px',
-                                opacity: 0.8,
-                                fontWeight: 500
+                            <div style={{
+                                fontSize: '12px', color: 'rgba(255,255,255,0.65)',
+                                marginTop: '5px', fontWeight: 400, lineHeight: 1.4
                             }}>
                                 {subtitle}
                             </div>
@@ -119,24 +88,19 @@ const HeroBanner = ({
                     </div>
                     {badge && (
                         <div style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            background: 'rgba(27,67,50,0.08)',
-                            border: '1px solid rgba(27,67,50,0.12)',
-                            borderRadius: '12px',
-                            padding: '6px 11px',
-                            fontSize: '11px',
-                            fontWeight: 600,
-                            color: colors.primary
+                            display: 'inline-flex', alignItems: 'center', gap: '5px',
+                            background: 'rgba(255,255,255,0.14)',
+                            border: '1px solid rgba(255,255,255,0.28)',
+                            borderRadius: '20px', padding: '6px 13px', marginLeft: '12px',
+                            fontSize: '11px', fontWeight: 600, color: 'rgba(255,255,255,0.95)', flexShrink: 0,
+                            backdropFilter: 'blur(8px)',
                         }}>
                             {badge}
                         </div>
                     )}
                 </div>
             </div>
-            
-            {/* Custom Children Support (for specialized layouts like GreetingCard) */}
+
             {children && (
                 <div style={{ position: 'relative', zIndex: 3, height: '100%', pointerEvents: 'none' }}>
                     {children}

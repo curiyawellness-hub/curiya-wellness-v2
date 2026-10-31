@@ -5,7 +5,7 @@ import HeroBanner from '../components/ui/HeroBanner';
 import { useAuth } from '../services/AuthContext';
 
 const Profile = () => {
-    const { logout, patientData } = useAuth();
+    const { patientData } = useAuth();
     const [savedData, setSavedData] = useState(null);
     const [isEditing, setIsEditing] = useState(false);
     const [hasInitialized, setHasInitialized] = useState(false);
@@ -73,7 +73,7 @@ const Profile = () => {
     };
 
     return (
-        <div style={{ paddingBottom: '30px' }}>
+        <div>
             <HeroBanner
                 title="My Profile"
                 label="ACCOUNT SETTINGS"
@@ -84,14 +84,12 @@ const Profile = () => {
                 {patientData?.config?.featureFlags?.delivery_enabled === false ? (
                     <div style={{
                         padding: '24px',
-                        background: 'rgba(255, 255, 255, 0.75)',
-                        backdropFilter: 'blur(20px) saturate(180%)',
-                        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                        background: '#ffffff',
                         borderRadius: '20px',
                         textAlign: 'center',
                         color: 'var(--color-primary-dark)',
-                        border: '1px solid rgba(255, 255, 255, 0.55)',
-                        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
+                        border: '1px solid var(--color-border)',
+                        boxShadow: 'var(--shadow-card)'
                     }}>
                         <p style={{ opacity: 0.8 }}>Delivery address management is currently unavailable.</p>
                     </div>

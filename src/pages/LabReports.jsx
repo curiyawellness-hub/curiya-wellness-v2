@@ -47,7 +47,7 @@ const buildDisplayTitle = (report, duplicateIndex) => {
 
 const LabReports = ({ onBack }) => {
     const auth = useAuth();
-    const { user, patientData } = auth;
+    const { user, patientData, patientLoading, loading: authLoading, refreshData } = auth;
 
     const identity = useMemo(() => resolvePatientIdentity(patientData, user), [patientData, user]);
 
@@ -56,14 +56,24 @@ const LabReports = ({ onBack }) => {
     const [reports, setReports] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [fetchError, setFetchError] = useState(null);
+    // Bumped by "Try again" so the effect below re-runs even if nothing else changed
+    const [retryKey, setRetryKey] = useState(0);
 
     useEffect(() => {
         if (view !== 'list') return undefined;
-        if (!patientData) return undefined;
+        if (!patientData) {
+            // Still signing in / loading the patient → keep the shimmer
+            if (authLoading || patientLoading) return undefined;
+            // Loading finished without a patient record → don't spin forever
+            setIsLoading(false);
+            setFetchError("We couldn't load your reports. Please try again.");
+            return undefined;
+        }
 
         if (!identity.patientId && !identity.email) {
             setIsLoading(false);
-            setFetchError('Could not identify the authenticated patient for reports.');
+            console.error('Reports: patient record has no patient_id or email');
+            setFetchError("We couldn't load your reports. Please try again.");
             return undefined;
         }
 
@@ -120,8 +130,9 @@ const LabReports = ({ onBack }) => {
                 }
             } catch (error) {
                 if (!cancelled) {
+                    // Technical details stay in the console; patients get a friendly message
                     console.error('Report fetch failed:', error);
-                    setFetchError(error.message || 'Failed to load reports.');
+                    setFetchError("We couldn't load your reports. Please try again.");
                 }
             } finally {
                 if (!cancelled) {
@@ -143,7 +154,18 @@ const LabReports = ({ onBack }) => {
             cancelled = true;
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [auth, identity.email, identity.patientId, patientData, view]);
+    }, [auth, authLoading, identity.email, identity.patientId, patientData, patientLoading, retryKey, view]);
+
+    const handleRetry = async () => {
+        setFetchError(null);
+        setIsLoading(true);
+        try {
+            // No patient record yet → reload it first; the effect then fetches the reports
+            if (!patientData) await refreshData(false);
+        } finally {
+            setRetryKey((key) => key + 1);
+        }
+    };
 
     const handleSelectReport = (report) => {
         setSelectedReport(report);
@@ -151,19 +173,19 @@ const LabReports = ({ onBack }) => {
     };
 
     const handleDeleteReport = async (reportId) => {
-        try {
-            await fetchFromPatientWebhook('patient/report/delete', auth, {
-                method: 'DELETE',
-                bodyExtras: { report_id: reportId }
-            });
-
-            setReports((previousReports) => previousReports.filter((report) => report.report_id !== reportId));
-            setView('list');
-            setSelectedReport(null);
-        } catch (error) {
-            console.error('Delete error:', error);
-            alert(error.message || 'An error occurred while deleting the report.');
+        if (!reportId) {
+            throw new Error('Report ID is missing.');
         }
+
+        await fetchFromPatientWebhook('patient/report/delete', auth, {
+            method: 'DELETE',
+            extras: { report_id: reportId },
+            bodyExtras: { report_id: reportId }
+        });
+
+        setReports((previousReports) => previousReports.filter((report) => report.report_id !== reportId));
+        setSelectedReport(null);
+        setView('list');
     };
 
     const renderHeroBanner = (reportCount = null, isLoadingCount = false) => (
@@ -181,7 +203,10 @@ const LabReports = ({ onBack }) => {
             <div className="reports-container">
                 <ReportAnalytics
                     report={selectedReport}
-                    onBack={() => setView('list')}
+                    onBack={() => {
+                        setSelectedReport(null);
+                        setView('list');
+                    }}
                     onDelete={handleDeleteReport}
                 />
             </div>
@@ -207,6 +232,7 @@ const LabReports = ({ onBack }) => {
                     reports={reports}
                     isLoading={isLoading}
                     fetchError={fetchError}
+                    onRetry={handleRetry}
                     onSelect={handleSelectReport}
                     onUpload={() => setView('upload')}
                     onBack={null}

@@ -2,7 +2,7 @@ import React from 'react';
 // Removed Card import
 import { Pill, Clock, Activity } from 'lucide-react';
 
-const MedicineCard = ({ med, idx, isVisible }) => (
+const MedicineCard = ({ med, idx }) => (
     <div 
         className="animate-slide-up" 
         style={{ 

@@ -19,7 +19,7 @@ const ProtocolGrid = ({ onSelect, flags = {} }) => {
     ].filter(item => item.enabled !== false);
 
     return (
-        <div style={{ paddingBottom: '40px' }}>
+        <div>
             <HeroBanner
                 title="Your wellness plan"
                 subtitle="Crafted by Curiya's wellness experts"
@@ -76,7 +76,7 @@ const ProtocolGrid = ({ onSelect, flags = {} }) => {
 };
 
 const YogaView = ({ onBack }) => {
-    const { user, patientId } = useAuth();
+    const { user } = useAuth();
     const [isLoading, setIsLoading] = useState(true);
     const [yogaData, setYogaData] = useState(null);
     const [error, setError] = useState(null);
@@ -113,7 +113,7 @@ const YogaView = ({ onBack }) => {
 
     if (isLoading) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" badge="Checking..." />
                 <div style={{ padding: '20px' }}>
                     <div style={{ height: '180px', borderRadius: '24px', background: 'var(--glass-bg)', border: 'var(--glass-border)', animation: 'pulse 2s infinite' }} />
@@ -124,7 +124,7 @@ const YogaView = ({ onBack }) => {
 
     if (error) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" />
                 <div className="animate-slide-up" style={{ padding: '24px', margin: '20px', background: 'var(--glass-bg)', borderRadius: '24px', border: 'var(--glass-border)', textAlign: 'center' }}>
                     <p style={{ color: colors.g1, marginBottom: '16px' }}>{error}</p>
@@ -157,7 +157,7 @@ const YogaView = ({ onBack }) => {
         try {
             const date = new Date(isoString);
             return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
-        } catch (e) {
+        } catch {
             return 'Scheduled';
         }
     };
@@ -175,7 +175,7 @@ const YogaView = ({ onBack }) => {
     // Design 1: No Session Today
     if (uiState === 'NO_SESSION' || !activeSession) {
         return (
-            <div style={{ paddingBottom: '40px' }}>
+            <div>
                 {renderHero()}
                 <div className="animate-slide-up" style={{ padding: '40px 24px', margin: '0 4px', borderRadius: '24px', background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', border: 'var(--glass-border)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                     <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(27, 67, 50, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.g2 }}>
@@ -195,7 +195,7 @@ const YogaView = ({ onBack }) => {
     const startTime = formatSessionTime(activeSession.startISO);
 
     return (
-        <div style={{ paddingBottom: '40px' }}>
+        <div>
             {renderHero()}
             
             <div className="animate-slide-up" style={{ padding: '24px', borderRadius: '24px', background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', border: 'var(--glass-border)', boxShadow: 'var(--glass-shadow)', position: 'relative', overflow: 'hidden' }}>

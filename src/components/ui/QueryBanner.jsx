@@ -1,90 +1,82 @@
 import React from 'react';
 import { HelpCircle, MessageCircle } from 'lucide-react';
+import { buildClinicWhatsAppUrl } from '../../config/contact';
 
-const QueryBanner = ({ 
-    type = 'amber', 
-    title = 'Taking longer?', 
-    buttonText = 'Raise Query', 
+const QueryBanner = ({
+    type = 'amber',
+    title = 'Taking longer?',
+    buttonText = 'Raise Query',
     whatsappMessage = 'Hi, I need help with my order.',
     onClick = null,
     className = ""
 }) => {
     const handleAction = () => {
-        if (onClick) {
-            onClick();
-            return;
-        }
-        const text = encodeURIComponent(whatsappMessage);
-        window.open(`https://wa.me/919632128711?text=${text}`, '_blank');
+        if (onClick) { onClick(); return; }
+        window.open(buildClinicWhatsAppUrl(whatsappMessage), '_blank');
     };
 
     const styles = {
         amber: {
-            bg: 'rgba(255, 243, 220, 0.6)',
-            border: '1px solid rgba(217, 119, 6, 0.2)',
+            bg: '#fffbf0',
+            border: '1px solid rgba(217, 119, 6, 0.20)',
             icon: '#d97706',
             text: '#78350f',
-            btnBorder: '#d97706',
+            btnBorder: 'rgba(217,119,6,0.50)',
             btnText: '#d97706'
         },
         green: {
-            bg: 'rgba(216, 243, 220, 0.45)',
-            border: '1px solid rgba(45, 106, 79, 0.2)',
-            icon: '#1B4332',
-            text: '#1B4332',
-            btnBorder: '#1B4332',
-            btnText: '#1B4332'
+            bg: '#f0f9f0',
+            border: '1px solid rgba(63, 100, 55, 0.15)',
+            icon: '#3f6437',
+            text: '#1a3d18',
+            btnBorder: 'rgba(63,100,55,0.40)',
+            btnText: '#3f6437'
         }
     };
 
     const current = styles[type] || styles.amber;
 
     return (
-        <div 
+        <div
             className={className}
             style={{
-            width: '100%',
-            background: current.bg,
-            backdropFilter: 'blur(20px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-            border: current.border,
-            borderRadius: '20px',
-            padding: '16px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '20px',
-            overflow: 'hidden'
-        }}>
+                width: '100%',
+                background: current.bg,
+                border: current.border,
+                borderRadius: '20px',
+                padding: '16px 20px',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                marginBottom: '16px',
+                overflow: 'hidden',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
+            }}
+        >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <HelpCircle size={20} style={{ color: current.icon }} />
-                <span style={{ color: current.text, fontSize: '14px', fontWeight: 600, fontFamily: 'var(--font-heading)' }}>{title}</span>
+                <HelpCircle size={20} style={{ color: current.icon, flexShrink: 0 }} />
+                <span style={{
+                    color: current.text, fontSize: '14px', fontWeight: 600,
+                    fontFamily: 'var(--font-heading)'
+                }}>
+                    {title}
+                </span>
             </div>
-            <button 
+            <button
                 onClick={handleAction}
                 style={{
                     background: 'transparent',
                     border: `1.5px solid ${current.btnBorder}`,
-                    borderRadius: '12px',
-                    padding: '6px 14px',
-                    color: current.btnText,
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontFamily: 'var(--font-body)',
-                    transition: 'transform 0.2s ease'
+                    borderRadius: '12px', padding: '6px 14px',
+                    color: current.btnText, fontSize: '13px', fontWeight: 700,
+                    cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px',
+                    fontFamily: 'var(--font-body)', transition: 'transform 0.2s ease',
+                    flexShrink: 0,
                 }}
-                className="btn-query-standard"
+                onMouseDown={e => e.currentTarget.style.transform = 'scale(0.95)'}
+                onMouseUp={e => e.currentTarget.style.transform = 'scale(1)'}
             >
                 <MessageCircle size={14} />
                 {buttonText}
             </button>
-            <style>{`
-                .btn-query-standard:active { transform: scale(0.95); }
-            `}</style>
         </div>
     );
 };

@@ -21,18 +21,18 @@ function AppContent() {
   // 1. Loading State
   if (loading) {
     return (
-      <div style={{ 
-        height: '100vh', 
-        display: 'flex', 
+      <div style={{
+        height: '100vh',
+        display: 'flex',
         flexDirection: 'column',
-        alignItems: 'center', 
-        justifyContent: 'center', 
-        background: '#1b4332',
-        color: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#2a5225',
+        color: '#ffffff',
         fontFamily: 'sans-serif'
       }}>
         <div style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: '10px' }}>Curiya Wellness</div>
-        <div style={{ opacity: 0.8 }}>Initializing your experience...</div>
+        <div style={{ opacity: 0.65, fontSize: '0.9rem' }}>Initializing your experience...</div>
       </div>
     );
   }

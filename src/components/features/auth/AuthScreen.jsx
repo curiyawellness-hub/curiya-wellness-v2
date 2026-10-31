@@ -1,220 +1,172 @@
 import React, { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../../services/AuthContext';
+import { buildClinicWhatsAppUrl } from '../../../config/contact';
 import logoData from '../../../assets/curiya_logo_new.png';
-import bgTexture from '../../../assets/green_wave_bg.jpg';
-import Card from '../../ui/Card';
+import botanicalBg from '../../../assets/botanical_bg.jpg.jpg';
 import { AlertCircle, MessageCircle, RefreshCw } from 'lucide-react';
 
 const AuthScreen = ({ error: propError }) => {
     const { login, logout } = useAuth();
     const [localError, setLocalError] = useState(null);
-
-    // Combine external context errors and local login errors
     const displayError = localError || propError;
 
     const handleGoogleSuccess = async (credentialResponse) => {
-        console.log('✓ Google Sign-In Success');
         setLocalError(null);
-        
         try {
             const user = await login(credentialResponse);
-            
-            // If login succeeds but returns no user, the Worker/Backend denied it
-            if (!user) {
-                setLocalError("Your consultation is not active. Please contact clinic.");
-            }
-        } catch (error) {
-            console.error('Login failed:', error);
+            if (!user) setLocalError("Your consultation is not active. Please contact clinic.");
+        } catch {
             setLocalError("Unable to sign in. Please try again or contact support.");
         }
     };
 
-    const handleGoogleError = () => {
-        setLocalError("Google Sign-In was unsuccessful. Please try again.");
-    };
-
     const handleWhatsAppHelp = () => {
-        const text = encodeURIComponent('Hi, I am unable to access my account. My consultation status might be inactive.');
-        window.open(`https://wa.me/919632128711?text=${text}`, '_blank');
-    };
-
-    const handleSignOut = () => {
-        logout();
-        setLocalError(null);
+        window.open(buildClinicWhatsAppUrl('Hi, I am unable to access my account. My consultation status might be inactive.'), '_blank');
     };
 
     return (
         <div style={{
-            height: '100vh',
+            minHeight: '100vh',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '24px',
-            textAlign: 'center',
+            background: '#2a5225',
+            fontFamily: 'var(--font-body)',
             position: 'relative',
-            overflow: 'hidden'
+            overflow: 'hidden',
         }}>
-            {/* Background Texture */}
+            {/* Botanical image stencil */}
             <div style={{
-                position: 'absolute',
-                top: 0, left: 0, right: 0, bottom: 0,
-                backgroundImage: `url(${bgTexture})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-                zIndex: 0
+                position: 'absolute', inset: 0,
+                backgroundImage: `url(${botanicalBg})`,
+                backgroundSize: '480px auto',
+                backgroundRepeat: 'repeat',
+                opacity: 0.10,
+                mixBlendMode: 'screen',
+                pointerEvents: 'none',
+                zIndex: 0,
             }} />
 
-            <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{
-                    width: '180px',
-                    height: 'auto',
-                    marginTop: '110px',
-                    marginBottom: '10px',
-                    filter: 'drop-shadow(0 8px 16px rgba(45,79,42,0.15))'
+            {/* Hero — logo section */}
+            <div style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '60px 24px 40px',
+                position: 'relative',
+                zIndex: 1,
+            }}>
+                <img
+                    src={logoData}
+                    alt="Curiya Wellness"
+                    style={{
+                        height: '140px',
+                        objectFit: 'contain',
+                        filter: 'brightness(0) invert(1)',
+                        marginBottom: '16px',
+                        dropShadow: '0 4px 20px rgba(0,0,0,0.2)',
+                    }}
+                />
+                <span style={{
+                    display: 'inline-block',
+                    background: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.20)',
+                    borderRadius: '50px',
+                    padding: '5px 18px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    color: 'rgba(255,255,255,0.75)',
+                    letterSpacing: '0.14em',
+                    textTransform: 'uppercase',
                 }}>
-                    <img
-                        src={logoData}
-                        alt="Curiya Logo"
-                        style={{ width: '100%', height: '100%', objectFit: 'contain', mixBlendMode: 'multiply' }}
-                    />
+                    Patient Portal
+                </span>
+            </div>
+
+            {/* Bottom white panel */}
+            <div style={{
+                background: '#ffffff',
+                borderRadius: '32px 32px 0 0',
+                padding: '36px 28px 48px',
+                boxShadow: '0 -8px 40px rgba(0,0,0,0.15)',
+                position: 'relative',
+                zIndex: 2,
+            }}>
+                {/* Handle */}
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '28px' }}>
+                    <div style={{ width: '32px', height: '3px', borderRadius: '2px', background: 'rgba(63,100,55,0.15)' }} />
                 </div>
 
                 {displayError ? (
-                    <Card className="glass-card" style={{ maxWidth: '380px', padding: '24px' }}>
-                        <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-                            <div style={{ 
-                                width: '44px', 
-                                height: '44px', 
-                                background: 'rgba(220, 50, 50, 0.1)', 
-                                borderRadius: '50%',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0
-                            }}>
-                                <AlertCircle size={24} color="#dc2626" />
+                    <div>
+                        <div style={{ display: 'flex', gap: '14px', marginBottom: '20px', alignItems: 'flex-start' }}>
+                            <div style={{ width: '44px', height: '44px', background: 'rgba(220,50,50,0.09)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <AlertCircle size={22} color="#dc2626" />
                             </div>
-                            <div style={{ textAlign: 'left' }}>
-                                <h3 style={{ 
-                                    margin: 0, 
-                                    fontSize: '1.1rem', 
-                                    color: '#991B1B', 
-                                    fontWeight: 600,
-                                    fontFamily: 'var(--font-heading)'
-                                }}>
-                                    Access Restricted
-                                </h3>
-                                <p style={{ 
-                                    margin: '4px 0 0 0', 
-                                    fontSize: '0.95rem', 
-                                    color: '#B91C1C',
-                                    lineHeight: 1.5,
-                                    fontWeight: 500
-                                }}>
-                                    {displayError}
-                                </p>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1rem', color: '#991B1B', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>Access Restricted</h3>
+                                <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#B91C1C', lineHeight: 1.5 }}>{displayError}</p>
                             </div>
                         </div>
-
-                        <div style={{ display: 'flex', gap: '10px', flexDirection: 'column', marginTop: '8px' }}>
-                            <button 
-                                onClick={handleSignOut}
-                                style={{
-                                    width: '100%',
-                                    padding: '12px',
-                                    background: 'linear-gradient(135deg, #2D6A4F, #1B4332)',
-                                    color: '#FFFFFF',
-                                    border: 'none',
-                                    borderRadius: '14px',
-                                    fontSize: '0.95rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '8px',
-                                    transition: 'all 0.2s ease'
-                                }}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            <button
+                                onClick={() => { logout(); setLocalError(null); }}
+                                style={{ width: '100%', padding: '14px', background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(63,100,55,0.28)' }}
                             >
-                                <RefreshCw size={16} /> Sign in with another account
+                                <RefreshCw size={15} /> Try another account
                             </button>
-                            <button 
+                            <button
                                 onClick={handleWhatsAppHelp}
-                                style={{
-                                    width: '100%',
-                                    padding: '12px',
-                                    background: 'rgba(255, 243, 220, 0.45)',
-                                    color: '#d97706',
-                                    border: '1.5px solid rgba(217, 119, 6, 0.2)',
-                                    borderRadius: '14px',
-                                    fontSize: '0.95rem',
-                                    fontWeight: 600,
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    gap: '8px',
-                                    transition: 'all 0.2s ease'
-                                }}
+                                style={{ width: '100%', padding: '14px', background: '#fffbf0', color: '#d97706', border: '1.5px solid rgba(217,119,6,0.25)', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                             >
-                                <MessageCircle size={16} /> Contact Clinic Support
+                                <MessageCircle size={15} /> Contact Clinic Support
                             </button>
                         </div>
-                    </Card>
+                    </div>
                 ) : (
-                    <>
-                        <Card className="glass-card" style={{ maxWidth: '340px', padding: '32px 24px' }}>
-                            <p style={{
-                                fontSize: '1.4rem',
-                                lineHeight: 1.4,
-                                color: 'var(--color-primary-dark)',
-                                fontWeight: 600,
-                                marginBottom: '8px'
-                            }}>
-                                "Your personalized wellness journey begins here."
-                            </p>
-                            <p style={{
-                                fontSize: '0.9rem',
-                                color: 'var(--color-secondary)',
-                                fontWeight: 500,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.05em'
-                            }}>
-                                Curiya Wellness
-                            </p>
-                        </Card>
-
-                        <div style={{
-                            marginTop: '32px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '20px',
-                            width: '100%',
-                            minHeight: '44px'
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0' }}>
+                        {/* Quote */}
+                        <p style={{
+                            fontFamily: 'var(--font-heading)',
+                            fontSize: '1.2rem',
+                            fontWeight: 600,
+                            color: 'var(--color-primary-dark)',
+                            textAlign: 'center',
+                            lineHeight: 1.5,
+                            marginBottom: '6px',
                         }}>
-                            <GoogleLogin
-                                onSuccess={handleGoogleSuccess}
-                                onError={handleGoogleError}
-                                theme="filled_blue"
-                                shape="pill"
-                                size="large"
-                                width="250"
-                            />
+                            "Your personalized wellness journey begins here."
+                        </p>
+                        <p style={{
+                            fontSize: '0.72rem', fontWeight: 700,
+                            color: 'var(--color-text-muted)',
+                            textTransform: 'uppercase', letterSpacing: '0.12em',
+                            marginBottom: '28px',
+                        }}>
+                            Curiya Wellness
+                        </p>
 
-                            <p style={{
-                                fontSize: '0.85rem',
-                                color: '#FFFFFF',
-                                maxWidth: '280px',
-                                lineHeight: 1.6,
-                                opacity: 0.9
-                            }}>
-                                By continuing, you agree to our terms of service and privacy policy.
-                            </p>
-                        </div>
-                    </>
+                        {/* Divider */}
+                        <div style={{ width: '100%', height: '1px', background: 'rgba(63,100,55,0.08)', marginBottom: '28px' }} />
+
+                        {/* Sign in */}
+                        <p style={{ fontSize: '0.82rem', color: 'var(--color-secondary)', fontWeight: 500, marginBottom: '16px' }}>
+                            Sign in to access your care dashboard
+                        </p>
+                        <GoogleLogin
+                            onSuccess={handleGoogleSuccess}
+                            onError={() => setLocalError("Google Sign-In was unsuccessful. Please try again.")}
+                            theme="filled_blue"
+                            shape="pill"
+                            size="large"
+                            width="280"
+                        />
+                        <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.6, marginTop: '16px', maxWidth: '260px' }}>
+                            By continuing, you agree to our terms of service and privacy policy.
+                        </p>
+                    </div>
                 )}
             </div>
         </div>

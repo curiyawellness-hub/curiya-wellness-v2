@@ -26,14 +26,12 @@ const GreetingCard = ({ name }) => {
         return taglines[localDay % taglines.length];
     };
 
-    const firstName = getFirstName(name);
-    const greeting = `${getGreeting()}, ${firstName}`;
-
     return (
         <HeroBanner
-            title={greeting}
+            title={`${getGreeting()}, ${getFirstName(name)}`}
             subtitle={`"${getDailyTagline()}"`}
             label="WELLNESS DASHBOARD"
+            height="148px"
         />
     );
 };

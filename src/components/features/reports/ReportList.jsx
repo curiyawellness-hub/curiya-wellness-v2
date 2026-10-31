@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, ChevronRight, Plus, AlertCircle, ClipboardList, Upload, ChevronLeft } from 'lucide-react';
+import { FileText, ChevronRight, Plus, AlertCircle, ClipboardList, Upload, ChevronLeft, RefreshCw } from 'lucide-react';
 
 const colors = {
     g1: '#1B4332',
@@ -26,7 +26,7 @@ const StatusBadge = ({ status }) => {
     );
 };
 
-const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, onBack, showHeader = true }) => {
+const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, onUpload, onBack, showHeader = true }) => {
     const [isVisible, setIsVisible] = useState(false);
     useEffect(() => {
         setIsVisible(true);
@@ -45,7 +45,7 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     };
 
     // ── Hero Banner ───────────────────────────────────────────────────────
-    const HeroBanner = () => (
+    const heroBanner = (
         <div style={{
             ...heroCardStyle,
             height: '165px',
@@ -97,7 +97,7 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     );
 
     // ── Upload Info Card (like "Follow for 2 Weeks") ──────────────────────
-    const UploadCard = () => (
+    const uploadCard = (
         <div style={{ ...heroCardStyle, padding: '18px 20px', marginBottom: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
                 <div style={{
@@ -123,8 +123,8 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     // ── Loading ───────────────────────────────────────────────────────────
     if (isLoading) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {showHeader && <HeroBanner />}
-            <UploadCard />
+            {showHeader && heroBanner}
+            {uploadCard}
             <div style={{ padding: '0 4px 6px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.14em', color: colors.g4 }}>YOUR REPORTS</div>
             {[1, 2, 3].map(i => (
                 <div key={i} style={{
@@ -141,11 +141,20 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     // ── Error ─────────────────────────────────────────────────────────────
     if (fetchError) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {showHeader && <HeroBanner />}
+            {showHeader && heroBanner}
             <div style={{ ...heroCardStyle, padding: '32px 20px', textAlign: 'center' }}>
                 <AlertCircle size={32} style={{ marginBottom: '12px', opacity: 0.7, color: colors.g1 }} />
                 <p style={{ fontWeight: 600, marginBottom: '4px', color: colors.g1 }}>Could not load reports</p>
                 <p style={{ fontSize: '0.85rem', opacity: 0.7, color: colors.g2 }}>{fetchError}</p>
+                {onRetry && (
+                    <button
+                        onClick={onRetry}
+                        className="btn-primary"
+                        style={{ width: 'auto', margin: '16px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
+                    >
+                        <RefreshCw size={15} /> Try again
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -153,8 +162,8 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     // ── Empty State ───────────────────────────────────────────────────────
     if (reports.length === 0) return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {showHeader && <HeroBanner />}
-            <UploadCard />
+            {showHeader && heroBanner}
+            {uploadCard}
             <div style={{ opacity: isVisible ? 1 : 0, transform: isVisible ? 'translateY(0)' : 'translateY(10px)', transition: 'all 0.4s ease 0.1s' }}>
                 <div style={{ ...heroCardStyle, padding: '36px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                     <ClipboardList size={40} strokeWidth={1.5} style={{ color: colors.g3, opacity: 0.75 }} />
@@ -183,8 +192,8 @@ const ReportList = ({ reports = [], isLoading, fetchError, onSelect, onUpload, o
     // ── List ──────────────────────────────────────────────────────────────
     return (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {showHeader && <HeroBanner />}
-            <UploadCard />
+            {showHeader && heroBanner}
+            {uploadCard}
 
             {/* Section Label */}
             <div style={{ padding: '0 4px 8px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.14em', color: colors.g4 }}>YOUR REPORTS</div>

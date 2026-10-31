@@ -5,10 +5,14 @@ import { MapPin, Phone, User, Save, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
 import {
     buildPatientScopedBody,
-    buildPatientScopedCandidateUrls,
+    buildPatientScopedUrl,
     getInternalAuthHeaders,
+    isTokenExpired,
+    isTokenRejected,
+    notifySessionExpired,
     resolvePatientIdentity
 } from '../../../services/patientApi';
+
 
 const InputField = ({ label, icon: Icon, ...props }) => (
     <div style={{ marginBottom: '20px' }}>
@@ -91,6 +95,11 @@ const AddressForm = ({ onSave, initialData = {} }) => {
         setSubmitError(null);
 
         try {
+            if (isTokenExpired(user?.idToken)) {
+                notifySessionExpired();
+                return;
+            }
+
             const identity = resolvePatientIdentity(patientData, user, { patient_id: patientId });
             const body = buildPatientScopedBody(identity, {
                 idToken: user?.idToken, // For verification
@@ -101,33 +110,25 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                 delivery_pincode: formData.pincode,
                 delivery_updated: true
             });
-            console.log('authenticatedUser', user);
-            console.log('fetch webhook URL candidates', buildPatientScopedCandidateUrls('update-delivery', identity));
-
-            let response = null;
-            for (const requestUrl of buildPatientScopedCandidateUrls('update-delivery', identity)) {
-                response = await fetch(requestUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...getInternalAuthHeaders()
-                    },
-                    body: JSON.stringify(body)
-                });
-
-                if (response.ok || (response.status !== 404 && response.status !== 405)) {
-                    break;
-                }
-            }
+            const response = await fetch(buildPatientScopedUrl('update-delivery', identity), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...getInternalAuthHeaders()
+                },
+                body: JSON.stringify(body)
+            });
 
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
+                if (isTokenRejected(response.status, errorData)) {
+                    notifySessionExpired();
+                    return;
+                }
                 throw new Error(errorData.message || 'Failed to update details. Please try again.');
             }
 
-            const result = await response.json().catch(() => ({}));
-            console.log('patient response', result);
-            // Webhook update-delivery success
+            await response.json().catch(() => ({}));
 
             // Give the backend more time to persist the changes in Notion before re-fetching
             await new Promise(resolve => setTimeout(resolve, 2000));

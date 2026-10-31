@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets and local tool settings: never upload
+.env
+.env.*
+!.env.example
+.claude/

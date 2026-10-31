@@ -1,13 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import {
     fetchFromWebhook,
     resolvePatientIdentity,
-    selectScopedPatientRecord
+    selectScopedPatientRecord,
+    SESSION_EXPIRED_EVENT
 } from './patientApi';
 
 const AuthContext = createContext(null);
-const PATIENT_REFRESH_INTERVAL_MS = 15000;
+// Background refresh while the app is on screen — kept low so n8n isn't flooded
+const PATIENT_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+// Returning to the app / opening Home only refreshes if the data is older than this
+const MIN_REFRESH_GAP_MS = 2 * 60 * 1000;
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -16,8 +20,29 @@ export const AuthProvider = ({ children }) => {
     const [accessError, setAccessError] = useState(null);
     const [loading, setLoading] = useState(true);
     const [patientLoading, setPatientLoading] = useState(false);
+    // Bumped on every logout so requests that were in flight can't sign the user back in
+    const sessionRef = useRef(0);
+    // Time of the last successful patient-data load (drives "Last synchronized")
+    const [lastSyncedAt, setLastSyncedAt] = useState(null);
+    const lastSyncedRef = useRef(0);
+
+    const markSynced = useCallback(() => {
+        const now = Date.now();
+        lastSyncedRef.current = now;
+        setLastSyncedAt(now);
+    }, []);
+
+    // True while a load is already in progress, so callers don't send a duplicate request
+    const patientFetchInFlight = useRef(false);
+
+    const isDataFresh = useCallback(() => (
+        patientFetchInFlight.current || Date.now() - lastSyncedRef.current < MIN_REFRESH_GAP_MS
+    ), []);
 
     const logout = useCallback((message) => {
+        sessionRef.current += 1;
+        lastSyncedRef.current = 0;
+        setLastSyncedAt(null);
         const errorMsg = typeof message === 'string' ? message : null;
         setUser(null);
         setIsAuthenticated(false);
@@ -26,6 +51,13 @@ export const AuthProvider = ({ children }) => {
         setAccessError(errorMsg);
         localStorage.removeItem('curiya_user');
     }, []);
+
+    // Any API call that finds the Google token expired/rejected ends the session
+    useEffect(() => {
+        const handleSessionExpired = () => logout('Your session has expired. Please sign in again.');
+        window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    }, [logout]);
 
     const fetchPatientData = useCallback(async (authenticatedUser, isSilent = false) => {
         if (!authenticatedUser?.email) return null;
@@ -43,6 +75,7 @@ export const AuthProvider = ({ children }) => {
             };
             setPatientData(mockRecord);
             setAccessError(null);
+            markSynced();
             return mockRecord;
         }
 
@@ -50,7 +83,9 @@ export const AuthProvider = ({ children }) => {
             setPatientLoading(true);
         }
 
+        patientFetchInFlight.current = true;
         try {
+            const session = sessionRef.current;
             const identity = resolvePatientIdentity(authenticatedUser);
             identity.idToken = authenticatedUser.idToken;
 
@@ -58,12 +93,14 @@ export const AuthProvider = ({ children }) => {
                 method: 'POST',
                 identity
             });
+            if (session !== sessionRef.current) return null;
 
             if (payload) {
                 const record = selectScopedPatientRecord(payload, identity);
                 if (record) {
                     setPatientData(record);
                     setAccessError(null);
+                    markSynced();
                     return record;
                 } else {
                     console.warn('Patient identity resolved but no record found in payload');
@@ -78,9 +115,10 @@ export const AuthProvider = ({ children }) => {
             }
             throw err;
         } finally {
+            patientFetchInFlight.current = false;
             setPatientLoading(false);
         }
-    }, []);
+    }, [markSynced]);
 
     const verifyAccess = useCallback(async (token, isSilent = false) => {
         if (!token) {
@@ -105,13 +143,15 @@ export const AuthProvider = ({ children }) => {
         }
 
         try {
+            const session = sessionRef.current;
             const authResponse = await fetch(`https://solitary-frost-385a.curiyawellness.workers.dev/`, {
                 headers: {
                     'Authorization': `Bearer ${token}`
                 }
             });
-            
+
             const authData = await authResponse.json();
+            if (session !== sessionRef.current) return false;
 
             if (!authResponse.ok) {
                 throw new Error("Worker request failed");
@@ -194,10 +234,12 @@ export const AuthProvider = ({ children }) => {
     }, [fetchPatientData, verifyAccess]);
 
     const refreshData = useCallback(async (isSilent) => {
+        const session = sessionRef.current;
         try {
             const validToken = await getValidToken();
+            if (session !== sessionRef.current) return false;
             const workerUser = await verifyAccess(validToken, isSilent);
-            if (!workerUser) {
+            if (!workerUser || session !== sessionRef.current) {
                 return false;
             }
 
@@ -251,6 +293,7 @@ export const AuthProvider = ({ children }) => {
 
         const refreshLivePatientData = () => {
             if (document.visibilityState === 'hidden') return;
+            if (isDataFresh()) return;
             refreshData(true).catch((error) => {
                 console.error('Silent patient refresh failed:', error);
             });
@@ -263,10 +306,13 @@ export const AuthProvider = ({ children }) => {
         };
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
+        // Restarts after every refresh (refreshData changes), so it fires 5 min after the last one
+        const timer = setInterval(refreshLivePatientData, PATIENT_REFRESH_INTERVAL_MS);
         return () => {
             document.removeEventListener('visibilitychange', handleVisibilityChange);
+            clearInterval(timer);
         };
-    }, [isAuthenticated, refreshData, user?.idToken]);
+    }, [isAuthenticated, isDataFresh, refreshData, user?.idToken]);
 
     const authValue = React.useMemo(() => ({
         user,
@@ -281,10 +327,13 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated,
         isVerifying: loading,
         patientLoading,
-        loading
+        loading,
+        lastSyncedAt,
+        isDataFresh
     }), [
-        user, patientData, accessError, login, logout, getValidToken, 
-        refreshData, fetchPatientData, isAuthenticated, loading, patientLoading
+        user, patientData, accessError, login, logout, getValidToken,
+        refreshData, fetchPatientData, isAuthenticated, loading, patientLoading,
+        lastSyncedAt, isDataFresh
     ]);
 
     return (

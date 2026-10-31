@@ -3,7 +3,10 @@ import Card from '../../ui/Card';
 import { Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import Button from '../../ui/Button';
 import { useAuth } from '../../../services/AuthContext';
-import { buildPatientScopedUrl, resolvePatientIdentity } from '../../../services/patientApi';
+import { buildPatientScopedUrl, resolvePatientIdentity, notifySessionExpired } from '../../../services/patientApi';
+
+// Matches the server's upload limit
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const ReportUpload = ({ onBack, onSuccess }) => {
     const { user, patientData, getValidToken } = useAuth();
@@ -15,10 +18,23 @@ const ReportUpload = ({ onBack, onSuccess }) => {
 
     const handleFileChange = (event) => {
         const selected = event.target.files[0];
-        if (selected && (selected.type === 'application/pdf' || selected.type.startsWith('image/'))) {
-            setFile(selected);
-            setError(null);
+        // Clear the input so picking the same file again still triggers onChange
+        event.target.value = '';
+        if (!selected) return;
+
+        if (!(selected.type === 'application/pdf' || selected.type.startsWith('image/'))) {
+            setFile(null);
+            setError('Please choose a PDF or a photo (JPG, PNG).');
+            return;
         }
+        if (selected.size > MAX_UPLOAD_BYTES) {
+            setFile(null);
+            setError('This file is too large (max 10 MB). Try a smaller photo or PDF.');
+            return;
+        }
+
+        setFile(selected);
+        setError(null);
     };
 
     const handleUpload = async () => {
@@ -44,15 +60,6 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                 formData.append('email', identity.email);
             }
 
-            console.log('authenticatedUser', user);
-            console.log('fetch webhook URL', requestUrl);
-            console.log('patient response', {
-                patient_id: identity.patientId,
-                email: identity.email,
-                uploaded_by: 'patient',
-                source: 'webapp'
-            });
-
             const xhr = new XMLHttpRequest();
 
             xhr.upload.onprogress = (event) => {
@@ -64,7 +71,6 @@ const ReportUpload = ({ onBack, onSuccess }) => {
 
             xhr.onload = () => {
                 if (xhr.status === 200 || xhr.status === 201) {
-                    console.log('patient response', xhr.responseText);
                     setComplete(true);
                     setUploading(false);
 
@@ -83,8 +89,15 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                 }
 
                 setUploading(false);
-                setError('Upload failed. Please try again.');
-                console.error('Upload failed:', xhr.status, xhr.responseText);
+                if (xhr.status === 401 || xhr.status === 403) {
+                    // Signs the patient out with the usual "session expired" message
+                    notifySessionExpired();
+                } else if (xhr.status === 413) {
+                    setError('This file is too large (max 10 MB). Try a smaller photo or PDF.');
+                } else {
+                    console.error('Upload failed with status', xhr.status, xhr.responseText);
+                    setError("We couldn't upload your report. Please try again.");
+                }
             };
 
             xhr.onerror = () => {
@@ -98,7 +111,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
             xhr.send(formData);
         } catch (uploadError) {
             setUploading(false);
-            setError(`Upload preparation failed: ${uploadError.message}`);
+            setError("We couldn't upload your report. Please try again.");
             console.error('Upload preparation error:', uploadError);
         }
     };
