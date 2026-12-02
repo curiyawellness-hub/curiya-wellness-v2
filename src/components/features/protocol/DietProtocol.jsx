@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import HeroBanner from '../../ui/HeroBanner';
-import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { Download, ExternalLink, Apple, ChevronLeft, Sprout, AlertCircle, RefreshCw } from 'lucide-react';
+import QueryBanner from '../../ui/QueryBanner';
 import { useAuth } from '../../../services/AuthContext';
 import { buildClinicWhatsAppUrl } from '../../../config/contact';
 import { BriefCard, SectionLabel, ContentLoader } from '../../ui/PageSections';
@@ -346,53 +347,13 @@ const DietProtocol = ({ onBack }) => {
 
             {/* Help Banner */}
             <div className="animate-slide-up" style={{ animationDelay: '0.4s', marginTop: '40px' }}>
-                <div className="hero-card" style={{
-                    borderRadius: '24px',
-                    padding: '16px 20px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    ...heroSurfaceStyle
-                }}>
-                    <HeroSurfaceDecorations />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 1 }}>
-                        <div style={{
-                            width: '32px',
-                            height: '32px',
-                            borderRadius: '50%',
-                            border: '1.5px solid #E67700',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#E67700',
-                            fontSize: '1rem',
-                            fontWeight: 600
-                        }}>?</div>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1B4332' }}>Questions About Your Plan?</span>
-                    </div>
-
-                    <button 
-                        onClick={() => window.open(buildClinicWhatsAppUrl(), '_blank')}
-                        style={{
-                            background: 'rgba(230, 119, 0, 0.05)',
-                            border: '1.2px solid rgba(230, 119, 0, 0.4)',
-                            color: '#E67700',
-                            padding: '8px 16px',
-                            borderRadius: '12px',
-                            fontSize: '0.85rem',
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            cursor: 'pointer',
-                            position: 'relative',
-                            zIndex: 1
-                        }}
-                    >
-                        <MessageCircle size={16} />
-                        Ask Now
-                    </button>
-                </div>
+                <QueryBanner
+                    type="amber"
+                    title="Questions About Your Plan?"
+                    buttonText="Ask Now"
+                    onClick={() => window.open(buildClinicWhatsAppUrl(), '_blank')}
+                    className="action-card"
+                />
             </div>
         </div>
     );

@@ -131,7 +131,7 @@ const OrderStatus = ({ patientData }) => {
                     </div>
                 </div>
 
-                <QueryBanner 
+                <QueryBanner
                     type="amber"
                     title="Need Help?"
                     onClick={() => setIsContactOpen(true)}
@@ -305,7 +305,7 @@ const OrderStatus = ({ patientData }) => {
                 </div>
             )}
 
-            <QueryBanner 
+            <QueryBanner
                 type="amber"
                 title="Need Help?"
                 onClick={() => setIsContactOpen(true)}

@@ -202,7 +202,7 @@ const Home = () => {
 
             <div className="animate-slide-up" style={{ animationDelay: '0.3s' }}>
                 <QueryBanner
-                    type="green"
+                    type="amber"
                     title="Have a Question About Your Care?"
                     buttonText="Talk to Us"
                     onClick={() => openContact(undefined)}
