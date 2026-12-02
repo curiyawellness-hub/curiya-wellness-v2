@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import Card from '../../ui/Card';
 import HeroBanner from '../../ui/HeroBanner';
 import { Download, ExternalLink, Apple, ChevronLeft, Sprout, MessageCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
 import { buildClinicWhatsAppUrl } from '../../../config/contact';
-import GlobalShimmer from '../../ui/GlobalShimmer';
-import '../../ui/shimmer.css';
+import { BriefCard, SectionLabel, ContentLoader } from '../../ui/PageSections';
 import {
     fetchFromPatientWebhook,
     fetchPatientFile
@@ -66,7 +64,7 @@ const DietProtocol = ({ onBack }) => {
         } catch (err) {
             console.error('Failed to fetch diet plan:', err);
             if (!isSilent) {
-                setError("We couldn't load your diet plan. Please try again.");
+                setError("We Couldn't Load Your Diet Plan. Please Try Again.");
             }
         } finally {
             if (!isSilent) setIsLoading(false);
@@ -114,7 +112,7 @@ const DietProtocol = ({ onBack }) => {
             console.error('Failed to open diet plan:', err);
             viewer?.close();
             if (!/session expired/i.test(err?.message || '')) {
-                alert("We couldn't open your diet plan. Please try again.");
+                alert("We Couldn't Open Your Diet Plan. Please Try Again.");
             }
         } finally {
             setFileAction(null);
@@ -126,22 +124,30 @@ const DietProtocol = ({ onBack }) => {
 
     const renderHeroBanner = (isLoadingCount = false) => (
         <HeroBanner
-            title="Your nutrition plan"
+            title="Your Nutrition Plan"
             label="NUTRITION PLAN"
             onBack={onBack}
             backText="Back to Protocol"
-            badge={isLoadingCount || (error && !dietData) ? "--" : (dietData ? "Ready to view" : "No Plan")}
+            badge={isLoadingCount || (error && !dietData) ? "--" : (dietData ? "Ready to View" : "No Plan")}
         />
+    );
+
+    // Shown straight away on every state; only the plan itself waits for the server
+    const renderIntro = () => (
+        <>
+            {renderHeroBanner(isLoading && !dietData)}
+            <BriefCard icon={Apple} title="Your 2-Week Nutrition Plan" subtitle="Personalised for Your Healing">
+                Follow These Food Recommendations Consistently to Support Your Recovery. Small, Steady Steps Make the Biggest Difference.
+            </BriefCard>
+            <SectionLabel>YOUR DIET PLAN</SectionLabel>
+        </>
     );
 
     if (isLoading && !dietData) {
         return (
             <div>
-                {renderHeroBanner(true)}
-                <div style={{ padding: '20px' }}>
-                    <GlobalShimmer type="card" count={2} />
-                    <GlobalShimmer type="row" count={1} style={{ width: '80%' }} />
-                </div>
+                {renderIntro()}
+                <ContentLoader count={2} />
             </div>
         );
     }
@@ -150,7 +156,7 @@ const DietProtocol = ({ onBack }) => {
     if (error && !dietData) {
         return (
             <div>
-                {renderHeroBanner()}
+                {renderIntro()}
                 <div style={{
                     padding: '32px 20px',
                     borderRadius: '20px',
@@ -164,7 +170,7 @@ const DietProtocol = ({ onBack }) => {
                     <HeroSurfaceDecorations />
                     <AlertCircle size={32} style={{ color: '#1B4332', opacity: 0.7, position: 'relative', zIndex: 1 }} />
                     <p style={{ fontWeight: 600, color: '#1B4332', margin: 0, position: 'relative', zIndex: 1 }}>
-                        Could not load diet plan
+                        Could Not Load Diet Plan
                     </p>
                     <p style={{ fontSize: '0.85rem', color: '#2D6A4F', opacity: 0.7, margin: 0, position: 'relative', zIndex: 1 }}>
                         {error}
@@ -174,7 +180,7 @@ const DietProtocol = ({ onBack }) => {
                         className="btn-primary"
                         style={{ width: 'auto', margin: '8px auto 0', padding: '10px 22px', fontSize: '0.9rem', position: 'relative', zIndex: 1 }}
                     >
-                        <RefreshCw size={15} /> Try again
+                        <RefreshCw size={15} /> Try Again
                     </button>
                 </div>
             </div>
@@ -184,7 +190,7 @@ const DietProtocol = ({ onBack }) => {
     if (!dietData) {
         return (
             <div>
-                {renderHeroBanner()}
+                {renderIntro()}
                 <div style={{
                     padding: '40px 24px',
                     borderRadius: '20px',
@@ -206,7 +212,7 @@ const DietProtocol = ({ onBack }) => {
                         position: 'relative',
                         zIndex: 1
                     }}>
-                        Personalising your diet plan
+                        Personalising Your Diet Plan
                     </h2>
                     <p style={{
                         fontFamily: 'var(--font-body)',
@@ -219,7 +225,7 @@ const DietProtocol = ({ onBack }) => {
                         position: 'relative',
                         zIndex: 1
                     }}>
-                        Your nutritionist is crafting a unique dietary protocol tailored specifically to your needs. Check back shortly.
+                        Your Nutritionist Is Crafting a Unique Dietary Protocol Tailored Specifically to Your Needs. Check Back Shortly.
                     </p>
                 </div>
             </div>
@@ -228,53 +234,9 @@ const DietProtocol = ({ onBack }) => {
 
     return (
         <div>
-            {renderHeroBanner()}
+            {renderIntro()}
 
-            <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
-                <Card className="hero-card" style={{
-                    padding: '24px',
-                    borderRadius: '24px',
-                    marginBottom: '24px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '16px',
-                    ...heroSurfaceStyle
-                }}>
-                    <HeroSurfaceDecorations />
-                    <div style={{ display: 'flex', gap: '16px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
-                        <div style={{
-                            width: '48px',
-                            height: '48px',
-                            background: 'rgba(27, 67, 50, 0.08)',
-                            border: '1px solid rgba(27, 67, 50, 0.12)',
-                            borderRadius: '12px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#1B4332'
-                        }}>
-                            <Apple size={24} />
-                        </div>
-                        <div>
-                            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600, color: '#1B4332' }}>Your 2-week nutrition plan</h3>
-                            <p style={{ margin: '2px 0 0', fontSize: '0.85rem', color: '#2D5E44', fontWeight: 500 }}>Personalised for your healing</p>
-                        </div>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: '#1B4332', opacity: 0.8, lineHeight: 1.5, fontWeight: 400, position: 'relative', zIndex: 1 }}>
-                        Follow these food recommendations consistently to support your recovery. Small, steady steps make the biggest difference.
-                    </p>
-                </Card>
-            </div>
-
-            <div className="animate-slide-up" style={{ 
-                animationDelay: '0.2s', 
-                marginBottom: '12px', 
-                padding: '0 4px'
-            }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: '#2D5E44', opacity: 0.8 }}>YOUR DIET PLAN</span>
-            </div>
-
-            <div className="animate-slide-up" style={{ animationDelay: '0.3s', display: 'grid', gap: '12px' }}>
+            <div className="animate-slide-up" style={{ animationDelay: '0.1s', display: 'grid', gap: '12px' }}>
                 {/* View Row */}
                 <div 
                     onClick={handleViewPDF}
@@ -307,8 +269,8 @@ const DietProtocol = ({ onBack }) => {
                         <ExternalLink size={24} />
                     </div>
                     <div style={{ flex: 1, position: 'relative', zIndex: 1 }}>
-                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>View your plan</h4>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>See your full nutrition plan</p>
+                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>View Your Plan</h4>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>See Your Full Nutrition Plan</p>
                     </div>
                     <div style={{
                         background: '#1B4332',
@@ -361,7 +323,7 @@ const DietProtocol = ({ onBack }) => {
                     </div>
                     <div style={{ flex: 1, position: 'relative', zIndex: 1 }}>
                         <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 600, color: '#1B4332' }}>Download as PDF</h4>
-                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>Save to your device</p>
+                        <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#2D5E44', opacity: 0.7, fontWeight: 400 }}>Save to Your Device</p>
                     </div>
                     <div style={{
                         background: 'rgba(27, 67, 50, 0.08)',
@@ -406,7 +368,7 @@ const DietProtocol = ({ onBack }) => {
                             fontSize: '1rem',
                             fontWeight: 600
                         }}>?</div>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1B4332' }}>Questions about your plan?</span>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 600, color: '#1B4332' }}>Questions About Your Plan?</span>
                     </div>
 
                     <button 

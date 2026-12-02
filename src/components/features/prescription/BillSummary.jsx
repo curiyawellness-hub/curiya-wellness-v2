@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import Card from '../../ui/Card';
-import Badge from '../../ui/Badge';
 import Button from '../../ui/Button';
-import { XCircle, Clock, MessageCircle, RefreshCw, HelpCircle } from 'lucide-react';
+import { XCircle, Clock, MessageCircle, RefreshCw, HelpCircle, Loader2, ReceiptIndianRupee } from 'lucide-react';
 import ContactModal from '../home/ContactModal';
 
 // Flat courier charge, used when n8n doesn't send one
@@ -16,19 +15,39 @@ const formatRupees = (value) => {
     return `₹${num.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 };
 
+// "2026-11-29T15:45:10+05:30" → "29 Nov 2026, 3:45 PM"; anything unreadable → null
+const formatPaidOn = (value) => {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    return date
+        .toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+        .replace(/\b(am|pm)\b/i, (s) => s.toUpperCase());
+};
+
+const DetailRow = ({ label, value }) => (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '10px 0', borderBottom: '1px solid var(--color-border)', fontSize: '0.9rem' }}>
+        <span style={{ color: 'var(--color-secondary)' }}>{label}</span>
+        <span style={{ color: 'var(--color-primary-dark)', fontWeight: 600, textAlign: 'right', wordBreak: 'break-all' }}>{value}</span>
+    </div>
+);
+
 const BillSummary = ({
     billing,
     payment,
     onPay,
-    trackingId,
     pollOutcome,
+    isWaiting,
     onPayInitiated,
     onRestartPolling,
     patientId
 }) => {
     const [isContactOpen, setIsContactOpen] = useState(false);
-    const isPaid = payment?.status === 'PAID';
     const isActionable = payment?.status === 'ACTIVE';
+    const paidOnText = formatPaidOn(payment?.time);
+    // Only what Cashfree reported; the bill total may differ from what was actually paid
+    const amountPaidText = formatRupees(payment?.amount_paid);
+    const hasPaymentDetails = !!(amountPaidText || paidOnText || payment?.method || payment?.payment_id);
 
     const subtotalText = formatRupees(billing?.subtotal);
     const courierText = formatRupees(billing?.courier ?? COURIER_CHARGE);
@@ -43,6 +62,9 @@ const BillSummary = ({
             onPay();
         }
     };
+
+    // Paid, but Cashfree's details aren't saved: the order status card already says it's paid
+    if (pollOutcome === 'success' && !hasPaymentDetails) return null;
 
     return (
         <Card style={{
@@ -105,7 +127,8 @@ const BillSummary = ({
                         </div>
                     )}
 
-                    {!isPaid && (payment?.link || isActionable) && (
+                    {/* After a failure the box below has its own Try Again button */}
+                    {pollOutcome !== 'failed' && (payment?.link || isActionable) && (
                         <Button
                             variant="primary"
                             onClick={handlePaymentClick}
@@ -115,19 +138,34 @@ const BillSummary = ({
                         </Button>
                     )}
 
-                    {isPaid && (
-                        <div style={{ textAlign: 'center' }}>
-                            <Badge type="primary">Paid Successfully</Badge>
-                            {trackingId ? (
-                                <p style={{ marginTop: '12px', fontSize: '0.9rem', color: 'var(--color-primary)', textDecoration: 'underline', cursor: 'pointer' }}>
-                                    Track Shipment: {trackingId}
-                                </p>
-                            ) : (
-                                <p style={{ marginTop: '12px', fontSize: '0.8rem', color: 'var(--color-secondary)' }}>
-                                    Dispatch in progress...
-                                </p>
-                            )}
+                    {isWaiting && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginTop: '14px', fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
+                            <Loader2 size={16} className="bill-spin" />
+                            <span>Waiting for Payment Confirmation… This Page Updates on Its Own.</span>
                         </div>
+                    )}
+                </>
+            )}
+
+            {/* Replaces the bill once paid */}
+            {pollOutcome === 'success' && (
+                <>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                        <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(63,100,55,0.10)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <ReceiptIndianRupee size={18} color="#3f6437" />
+                        </div>
+                        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: 600, color: 'var(--color-primary-dark)', margin: 0 }}>
+                            Payment Details
+                        </h2>
+                    </div>
+                    {amountPaidText && <DetailRow label="Amount Paid" value={amountPaidText} />}
+                    {paidOnText && <DetailRow label="Paid On" value={paidOnText} />}
+                    {payment?.method && <DetailRow label="Paid By" value={payment.method} />}
+                    {payment?.payment_id && <DetailRow label="Payment ID" value={payment.payment_id} />}
+                    {payment?.payment_id && (
+                        <p style={{ margin: '12px 0 0', fontSize: '0.78rem', color: 'var(--color-text-muted)', lineHeight: 1.5 }}>
+                            Please Share the Payment ID if You Contact Us About This Payment.
+                        </p>
                     )}
                 </>
             )}
@@ -145,9 +183,19 @@ const BillSummary = ({
                             <XCircle size={22} color="#dc2626" />
                         </div>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#991B1B', fontWeight: 600, fontFamily: 'var(--font-heading)' }}>Payment Unsuccessful</h3>
+                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#991B1B', fontWeight: 600, fontFamily: 'var(--font-heading)' }}>
+                                Payment Unsuccessful
+                            </h3>
+                            {payment?.note && (
+                                <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#991B1B', lineHeight: 1.5, fontWeight: 700 }}>
+                                    {payment.note}
+                                </p>
+                            )}
                             <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#B91C1C', lineHeight: 1.5, fontWeight: 500 }}>
-                                Your payment could not be processed. Please try again or use a different payment method.
+                                Your Payment Could Not Be Processed. Please Try Again or Use a Different Payment Method.
+                            </p>
+                            <p style={{ margin: '6px 0 0 0', fontSize: '0.78rem', color: '#7f1d1d', opacity: 0.8, lineHeight: 1.5 }}>
+                                If Money Was Deducted, Your Bank Will Return It in 5–7 Working Days.
                             </p>
                         </div>
                     </div>
@@ -175,9 +223,9 @@ const BillSummary = ({
                             <Clock size={22} color="#d97706" />
                         </div>
                         <div>
-                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#78350f', fontWeight: 600, fontFamily: 'var(--font-heading)' }}>Taking longer than expected</h3>
+                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#78350f', fontWeight: 600, fontFamily: 'var(--font-heading)' }}>Taking Longer than Expected</h3>
                             <p style={{ margin: '4px 0 0 0', fontSize: '0.88rem', color: '#92400e', lineHeight: 1.5, fontWeight: 500 }}>
-                                Payment is taking longer than expected. If you already paid, it will reflect shortly.
+                                Payment Is Taking Longer than Expected. If You Already Paid, It Will Reflect Shortly.
                             </p>
                         </div>
                     </div>
@@ -197,6 +245,8 @@ const BillSummary = ({
                     from { opacity: 0; transform: translateY(10px); }
                     to { opacity: 1; transform: translateY(0); }
                 }
+                .bill-spin { animation: billSpin 1s linear infinite; flex-shrink: 0; }
+                @keyframes billSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
             `}</style>
 
             <ContactModal

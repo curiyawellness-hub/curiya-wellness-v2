@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Pill, Utensils, Zap, Moon, ChevronRight, ChevronLeft, FileText, Eye, Download, Salad } from 'lucide-react';
 import Card from '../components/ui/Card';
 import HeroBanner from '../components/ui/HeroBanner';
+import { BriefCard, SectionLabel, ContentLoader } from '../components/ui/PageSections';
 import Prescription from './Prescription';
 import LabReports from './LabReports';
 import DietProtocol from '../components/features/protocol/DietProtocol';
@@ -21,8 +22,8 @@ const ProtocolGrid = ({ onSelect, flags = {} }) => {
     return (
         <div>
             <HeroBanner
-                title="Your wellness plan"
-                subtitle="Crafted by Curiya's wellness experts"
+                title="Your Wellness Plan"
+                subtitle="Crafted by Curiya's Wellness Experts"
                 label="CURATED FOR YOU"
             />
 
@@ -92,7 +93,7 @@ const YogaView = ({ onBack }) => {
             setYogaData(data);
         } catch (err) {
             console.error('Yoga fetch failed:', err);
-            setError('Unable to load session info. Please try again.');
+            setError('Unable to Load Session Info. Please Try Again.');
         } finally {
             setIsLoading(false);
         }
@@ -111,13 +112,22 @@ const YogaView = ({ onBack }) => {
         g6: '#B7E4C7',
     };
 
+    // Shown straight away on every state; only the session card waits for the server
+    const renderIntro = (badge = null) => (
+        <>
+            <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" badge={badge} />
+            <BriefCard icon={Zap} title="Daily Yoga Therapy" subtitle="Live Group Sessions with Your Therapist">
+                Join from Here When Your Session Goes Live. The Button Turns On at Start Time.
+            </BriefCard>
+            <SectionLabel>TODAY'S SESSION</SectionLabel>
+        </>
+    );
+
     if (isLoading) {
         return (
             <div>
-                <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" badge="Checking..." />
-                <div style={{ padding: '20px' }}>
-                    <div style={{ height: '180px', borderRadius: '24px', background: 'var(--glass-bg)', border: 'var(--glass-border)', animation: 'pulse 2s infinite' }} />
-                </div>
+                {renderIntro('--')}
+                <ContentLoader count={1} height={200} />
             </div>
         );
     }
@@ -125,8 +135,8 @@ const YogaView = ({ onBack }) => {
     if (error) {
         return (
             <div>
-                <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" />
-                <div className="animate-slide-up" style={{ padding: '24px', margin: '20px', background: 'var(--glass-bg)', borderRadius: '24px', border: 'var(--glass-border)', textAlign: 'center' }}>
+                {renderIntro()}
+                <div className="animate-slide-up" style={{ padding: '24px', background: 'var(--glass-bg)', borderRadius: '24px', border: 'var(--glass-border)', textAlign: 'center' }}>
                     <p style={{ color: colors.g1, marginBottom: '16px' }}>{error}</p>
                     <button onClick={fetchYogaSession} className="primary-button" style={{ padding: '12px 24px', borderRadius: '14px', background: colors.g1, color: 'white', border: 'none', fontWeight: 600 }}>Retry</button>
                 </div>
@@ -162,28 +172,20 @@ const YogaView = ({ onBack }) => {
         }
     };
 
-    const renderHero = () => (
-        <HeroBanner
-            title="Yoga Therapy"
-            label="LIVE SESSIONS"
-            onBack={onBack}
-            backText="Back to Protocol"
-            badge={isLiveNow ? 'LIVE NOW' : (activeSession ? 'UPCOMING' : 'Closed for today')}
-        />
-    );
+    const renderHero = () => renderIntro(isLiveNow ? 'LIVE NOW' : (activeSession ? 'UPCOMING' : 'Closed for Today'));
 
     // Design 1: No Session Today
     if (uiState === 'NO_SESSION' || !activeSession) {
         return (
             <div>
                 {renderHero()}
-                <div className="animate-slide-up" style={{ padding: '40px 24px', margin: '0 4px', borderRadius: '24px', background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', border: 'var(--glass-border)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
+                <div className="animate-slide-up" style={{ padding: '40px 24px', borderRadius: '24px', background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', border: 'var(--glass-border)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                     <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(27, 67, 50, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.g2 }}>
                         <Zap size={32} opacity={0.3} />
                     </div>
-                    <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Rest is healing too</h2>
+                    <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Rest Is Healing Too</h2>
                     <p style={{ fontSize: '0.9rem', color: colors.g2, opacity: 0.7, maxWidth: '240px', lineHeight: 1.6, margin: 0 }}>
-                        No sessions are scheduled for today. Use this time to breathe, stretch gently, or simply rest.
+                        No Sessions Are Scheduled for Today. Use This Time to Breathe, Stretch Gently, or Simply Rest.
                     </p>
                 </div>
             </div>
@@ -203,7 +205,7 @@ const YogaView = ({ onBack }) => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: isLive ? '#22c55e' : '#eab308', boxShadow: isLive ? '0 0 12px #22c55e' : 'none' }} />
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.05em', color: isLive ? '#15803d' : '#854d0e', textTransform: 'uppercase' }}>
-                        {isLive ? 'Session is Live' : 'Upcoming Session'}
+                        {isLive ? 'Session Is Live' : 'Upcoming Session'}
                     </span>
                 </div>
 
@@ -214,7 +216,7 @@ const YogaView = ({ onBack }) => {
                     <div style={{ flex: 1 }}>
                         <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: colors.g1, textTransform: 'capitalize' }}>{activeSession.sessionName || "Healing Yoga"}</h3>
                         <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: colors.g2, opacity: 0.8, fontWeight: 500 }}>
-                            {activeSession.batch ? `${activeSession.batch} Batch • ` : ''}Daily group session
+                            {activeSession.batch ? `${activeSession.batch} Batch • ` : ''}Daily Group Session
                         </p>
                     </div>
                 </div>

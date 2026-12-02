@@ -34,10 +34,10 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
             }
             if (markers?.length > 0) { setResults(markers); setError(null); }
             else if (data?.status === 'processing') setResults({ status: 'processing' });
-            else if (!isSilent) setError('No results found for this report yet.');
+            else if (!isSilent) setError('No Results Found for This Report Yet.');
         } catch (err) {
             console.error('Report results fetch failed:', err);
-            if (!isSilent) setError("We couldn't load this report's results. Please try again.");
+            if (!isSilent) setError("We Couldn't Load This Report's Results. Please Try Again.");
         } finally {
             if (!isSilent) setIsLoading(false);
         }
@@ -53,10 +53,10 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
 
     const handleDelete = async () => {
         if (isDeleting) return;
-        if (window.confirm('Delete this report? This cannot be undone.')) {
+        if (window.confirm('Delete This Report? This Cannot Be Undone.')) {
             setIsDeleting(true);
             try { await onDelete?.(reportId); }
-            catch (err) { alert(err?.message || 'Failed to delete.'); setIsDeleting(false); }
+            catch (err) { alert(err?.message || 'Failed to Delete.'); setIsDeleting(false); }
         }
     };
 
@@ -73,8 +73,8 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
     const analysisStatus =
         isLoading && !results ? { label: 'Loading…', color: '#6b7280' }
         : isProcessing ? { label: 'Analysing…', color: '#d97706' }
-        : markers.length > 0 ? { label: 'Analysis ready', color: '#16a34a' }
-        : { label: 'Not available yet', color: '#6b7280' };
+        : markers.length > 0 ? { label: 'Analysis Ready', color: '#16a34a' }
+        : { label: 'Not Available Yet', color: '#6b7280' };
 
     const handleRetry = () => {
         setError(null);
@@ -152,8 +152,8 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
             ) : isProcessing ? (
                 <div style={{ background: '#fff', border: '1px solid var(--color-border)', borderRadius: '20px', padding: '40px 24px', textAlign: 'center', boxShadow: 'var(--shadow-card)' }}>
                     <Activity size={28} color="#3f6437" style={{ marginBottom: '12px' }} />
-                    <div style={{ fontWeight: 600, color: 'var(--color-primary-dark)', marginBottom: '4px' }}>Analysing your report…</div>
-                    <div style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>This usually takes 1–2 minutes</div>
+                    <div style={{ fontWeight: 600, color: 'var(--color-primary-dark)', marginBottom: '4px' }}>Analysing Your Report…</div>
+                    <div style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>This Usually Takes 1–2 Minutes</div>
                 </div>
             ) : error ? (
                 <div style={{ background: '#fff', border: '1px solid var(--color-border)', borderRadius: '20px', padding: '32px 24px', textAlign: 'center', boxShadow: 'var(--shadow-card)' }}>
@@ -164,7 +164,7 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                         className="btn-primary"
                         style={{ width: 'auto', margin: '16px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
                     >
-                        <RefreshCw size={15} /> Try again
+                        <RefreshCw size={15} /> Try Again
                     </button>
                 </div>
             ) : markers.length > 0 ? (
@@ -208,7 +208,7 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                 })
             ) : (
                 <div style={{ background: '#fff', border: '1px solid var(--color-border)', borderRadius: '20px', padding: '32px', textAlign: 'center', color: 'var(--color-secondary)', fontSize: '14px', boxShadow: 'var(--shadow-card)' }}>
-                    No markers available yet.
+                    No Markers Available Yet.
                 </div>
             )}
 
@@ -225,7 +225,7 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                             </div>
                             <div>
                                 <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-primary-dark)' }}>View Original File</div>
-                                <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>Open your full report</div>
+                                <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>Open Your Full Report</div>
                             </div>
                         </div>
                         <button

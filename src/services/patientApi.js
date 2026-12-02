@@ -192,7 +192,7 @@ export const fetchFromWebhook = async (path, options = {}) => {
     // Don't send requests n8n is guaranteed to reject — end the session instead
     if (isTokenExpired(identity?.idToken)) {
         notifySessionExpired();
-        throw new Error('Session expired. Please sign in again.');
+        throw new Error('Session Expired. Please Sign In Again.');
     }
 
     // Some n8n DELETE workflows read from the query string instead of the body,
@@ -231,7 +231,7 @@ export const fetchFromWebhook = async (path, options = {}) => {
     if (!response.ok) {
         if (isTokenRejected(response.status, payload) && identity?.idToken !== 'mock-token') {
             notifySessionExpired();
-            throw new Error('Session expired. Please sign in again.');
+            throw new Error('Session Expired. Please Sign In Again.');
         }
         throw new Error(`Webhook failed with status ${response.status}: ${text}`);
     }
@@ -271,7 +271,7 @@ export const fetchPatientFile = async (path, authContext, extras = {}) => {
 
     if (isTokenExpired(identity.idToken)) {
         notifySessionExpired();
-        throw new Error('Session expired. Please sign in again.');
+        throw new Error('Session Expired. Please Sign In Again.');
     }
 
     const response = await fetch(buildPatientScopedUrl(path, identity, extras), {
@@ -283,7 +283,7 @@ export const fetchPatientFile = async (path, authContext, extras = {}) => {
         const payload = parseJsonSafely(await response.text());
         if (isTokenRejected(response.status, payload) && identity.idToken !== 'mock-token') {
             notifySessionExpired();
-            throw new Error('Session expired. Please sign in again.');
+            throw new Error('Session Expired. Please Sign In Again.');
         }
         throw new Error(`File request failed with status ${response.status}`);
     }

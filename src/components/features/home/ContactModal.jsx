@@ -114,7 +114,7 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                             fontSize: '1.25rem', fontWeight: 700,
                             color: 'var(--color-primary-dark)', margin: 0,
                         }}>
-                            {sent ? 'Opening WhatsApp' : step === 1 ? 'How can we help?' : category?.label}
+                            {sent ? 'Opening WhatsApp' : step === 1 ? 'How Can We Help?' : category?.label}
                         </h2>
                     </div>
                     <button
@@ -144,10 +144,10 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                                 <CheckCircle size={36} color="#3f6437" />
                             </div>
                             <h3 style={{ fontSize: '1.15rem', color: 'var(--color-primary-dark)', marginBottom: '8px', fontFamily: 'var(--font-heading)' }}>
-                                Almost there!
+                                Almost There!
                             </h3>
                             <p style={{ color: 'var(--color-secondary)', fontSize: '0.9rem', marginBottom: '12px', lineHeight: 1.6 }}>
-                                Your message is ready in WhatsApp — just tap <strong>Send</strong> there. Our team will reply on WhatsApp.
+                                Your Message Is Ready in WhatsApp — Just Tap <strong>Send</strong> There. Our Team Will Reply on WhatsApp.
                             </p>
                             <a
                                 href={whatsappUrl}
@@ -155,7 +155,7 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                                 rel="noopener noreferrer"
                                 style={{ display: 'inline-block', fontSize: '0.85rem', color: '#3f6437', fontWeight: 600, marginBottom: '24px' }}
                             >
-                                WhatsApp didn't open? Tap here
+                                WhatsApp Didn't Open? Tap Here
                             </a>
                             <button
                                 onClick={reset}

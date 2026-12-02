@@ -2,6 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import GreetingCard from '../components/features/home/GreetingCard';
 import ConsultationInfo from '../components/features/home/ConsultationInfo';
 import ContactModal from '../components/features/home/ContactModal';
+import RescheduleModal from '../components/features/home/RescheduleModal';
+import FollowUpReminder from '../components/features/home/FollowUpReminder';
+import {
+    MAX_CHANGES, WINDOW_DAYS, REMINDER_DAYS, localDayKey, toDayKey, addDays, daysBetween
+} from '../components/features/home/followUpDates';
 import { RefreshCw } from 'lucide-react';
 import { useAuth } from '../services/AuthContext';
 import GlobalShimmer from '../components/ui/GlobalShimmer';
@@ -14,6 +19,10 @@ const Home = () => {
     const { user, patientData, patientId, refreshData, loading, patientLoading, accessError, lastSyncedAt, isDataFresh } = useAuth();
     const isFetching = useRef(false);
     const [isContactOpen, setIsContactOpen] = useState(false);
+    const [contactCategory, setContactCategory] = useState(undefined);
+    const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
+    // The patient's own change, shown straight away until the next sync brings it back from Notion
+    const [localChange, setLocalChange] = useState(null);
     // Only changes after a successful load (set in AuthContext), never on a failed refresh
     const lastUpdated = lastSyncedAt
         ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -100,6 +109,29 @@ const Home = () => {
         )
     };
 
+    // Follow-up: the local change wins only while Notion still shows the date it replaced
+    const savedFollowUpKey = toDayKey(currentPatient.followUpDate);
+    const change = localChange && localChange.from === savedFollowUpKey ? localChange : null;
+    const followUpKey = change ? change.date : savedFollowUpKey;
+    const followUpSlot = change ? change.slot : (activeData?.follow_up_slot || '');
+    const rescheduledBy = change ? 'Patient' : (activeData?.rescheduled_by || '');
+    const changesUsed = change ? change.used : (Number(activeData?.reschedule_count) || 0);
+    const originalKey = toDayKey(activeData?.original_follow_up) || savedFollowUpKey;
+    const lastAllowedKey = originalKey ? addDays(originalKey, WINDOW_DAYS) : null;
+    const todayKey = localDayKey();
+    const daysUntil = followUpKey ? daysBetween(todayKey, followUpKey) : null;
+    const isActivePatient = currentPatient.status !== 'Dropped';
+    const changesLeft = Math.max(0, MAX_CHANGES - changesUsed);
+    const canReschedule = !!followUpKey && isActivePatient && changesLeft > 0
+        && !!lastAllowedKey && lastAllowedKey >= addDays(todayKey, 1);
+    const showReminder = !!followUpKey && isActivePatient && daysUntil >= 0
+        && (daysUntil <= REMINDER_DAYS || rescheduledBy === 'Team');
+
+    const openContact = (category) => {
+        setContactCategory(category);
+        setIsContactOpen(true);
+    };
+
     if (!user) return null;
 
     if ((loading || patientLoading) && !patientData) {
@@ -128,7 +160,7 @@ const Home = () => {
                     border: '1px solid rgba(217, 119, 6, 0.2)'
                 }}>
                     <RefreshCw size={14} className="animate-spin" />
-                    <span>Using offline data. Attempting to sync...</span>
+                    <span>Using Offline Data. Attempting to Sync...</span>
                 </div>
             )}
 
@@ -136,22 +168,44 @@ const Home = () => {
                 <GreetingCard name={currentPatient.name} quote={currentPatient.quote} />
             </div>
 
+            {showReminder && (
+                <div className="animate-slide-up" style={{ animationDelay: '0.15s' }}>
+                    <FollowUpReminder
+                        dateKey={followUpKey}
+                        daysUntil={daysUntil}
+                        slot={followUpSlot}
+                        movedByTeam={rescheduledBy === 'Team'}
+                        canReschedule={canReschedule}
+                        changesLeft={changesLeft}
+                        onReschedule={() => setIsRescheduleOpen(true)}
+                        onContact={() => openContact('medical')}
+                    />
+                </div>
+            )}
+
             <div className="animate-slide-up" style={{ animationDelay: '0.2s' }}>
                 <ConsultationInfo
                     doctor={currentPatient.doctor}
                     complaint={currentPatient.chiefComplaint}
                     consultDate={currentPatient.consultDate}
-                    followUp={currentPatient.followUpDate}
+                    followUp={followUpKey || currentPatient.followUpDate}
                     status={currentPatient.status}
+                    followUpSlot={followUpSlot}
+                    rescheduledBy={rescheduledBy}
+                    changesUsed={changesUsed}
+                    maxChanges={MAX_CHANGES}
+                    canReschedule={canReschedule}
+                    onReschedule={() => setIsRescheduleOpen(true)}
+                    onContact={() => openContact('medical')}
                 />
             </div>
 
             <div className="animate-slide-up" style={{ animationDelay: '0.3s' }}>
                 <QueryBanner
                     type="green"
-                    title="Have a question about your care?"
-                    buttonText="Talk to us"
-                    onClick={() => setIsContactOpen(true)}
+                    title="Have a Question About Your Care?"
+                    buttonText="Talk to Us"
+                    onClick={() => openContact(undefined)}
                     className="action-card"
                 />
             </div>
@@ -166,9 +220,27 @@ const Home = () => {
                 Last Synchronized: {lastUpdated}
             </p>
 
+            <RescheduleModal
+                isOpen={isRescheduleOpen}
+                onClose={() => setIsRescheduleOpen(false)}
+                currentDate={followUpKey}
+                currentSlot={followUpSlot}
+                lastDate={lastAllowedKey}
+                changesLeft={changesLeft}
+                onContact={() => {
+                    setIsRescheduleOpen(false);
+                    openContact('medical');
+                }}
+                onRescheduled={({ date, slot, used }) => {
+                    setLocalChange({ from: savedFollowUpKey, date, slot, used: used || changesUsed + 1 });
+                    refreshDataRef.current(true);
+                }}
+            />
+
             <ContactModal
                 isOpen={isContactOpen}
                 onClose={() => setIsContactOpen(false)}
+                initialCategory={contactCategory}
                 patientId={currentPatient.id}
             />
 

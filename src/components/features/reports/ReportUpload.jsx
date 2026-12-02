@@ -24,12 +24,12 @@ const ReportUpload = ({ onBack, onSuccess }) => {
 
         if (!(selected.type === 'application/pdf' || selected.type.startsWith('image/'))) {
             setFile(null);
-            setError('Please choose a PDF or a photo (JPG, PNG).');
+            setError('Please Choose a PDF or a Photo (JPG, PNG).');
             return;
         }
         if (selected.size > MAX_UPLOAD_BYTES) {
             setFile(null);
-            setError('This file is too large (max 10 MB). Try a smaller photo or PDF.');
+            setError('This File Is Too Large (Max 10 MB). Try a Smaller Photo or PDF.');
             return;
         }
 
@@ -93,16 +93,16 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                     // Signs the patient out with the usual "session expired" message
                     notifySessionExpired();
                 } else if (xhr.status === 413) {
-                    setError('This file is too large (max 10 MB). Try a smaller photo or PDF.');
+                    setError('This File Is Too Large (Max 10 MB). Try a Smaller Photo or PDF.');
                 } else {
                     console.error('Upload failed with status', xhr.status, xhr.responseText);
-                    setError("We couldn't upload your report. Please try again.");
+                    setError("We Couldn't Upload Your Report. Please Try Again.");
                 }
             };
 
             xhr.onerror = () => {
                 setUploading(false);
-                setError('Connection error. Please check your internet.');
+                setError('Connection Error. Please Check Your Internet.');
                 console.error('Upload network error');
             };
 
@@ -111,7 +111,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
             xhr.send(formData);
         } catch (uploadError) {
             setUploading(false);
-            setError("We couldn't upload your report. Please try again.");
+            setError("We Couldn't Upload Your Report. Please Try Again.");
             console.error('Upload preparation error:', uploadError);
         }
     };
@@ -155,10 +155,10 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                             ) : (
                                 <div>
                                     <p style={{ fontWeight: 600, color: 'var(--color-primary-dark)', marginBottom: '4px' }}>
-                                        Tap to choose a file
+                                        Tap to Choose a File
                                     </p>
                                     <p style={{ fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
-                                        PDF or image · Max 10 MB
+                                        PDF or Image · Max 10 MB
                                     </p>
                                 </div>
                             )}
@@ -174,7 +174,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                         {uploading && (
                             <div style={{ marginTop: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
-                                    <span>Uploading secure file...</span>
+                                    <span>Uploading Secure File...</span>
                                     <span>{Math.round(progress)}%</span>
                                 </div>
                                 <div style={{ height: '6px', background: '#E5E7EB', borderRadius: '3px', overflow: 'hidden' }}>
@@ -211,7 +211,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                             Upload Successful
                         </h2>
                         <p style={{ color: 'var(--color-secondary)', fontSize: '0.9rem' }}>
-                            Your report has been securely sent for processing.
+                            Your Report Has Been Securely Sent for Processing.
                         </p>
                     </div>
                 )}

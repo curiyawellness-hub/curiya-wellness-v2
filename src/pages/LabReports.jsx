@@ -20,7 +20,7 @@ const classifyFileType = (report = {}) => {
 
     if (/(prescription|rx|medicine)/.test(rawName)) return 'Prescription';
     if (/(scan|xray|x-ray|mri|ct|ultrasound|usg|image)/.test(rawName)) return 'Scan';
-    if (/(lab|blood|cbc|lipid|thyroid|report|test|pdf)/.test(rawName)) return 'Lab report';
+    if (/(lab|blood|cbc|lipid|thyroid|report|test|pdf)/.test(rawName)) return 'Lab Report';
     return 'Report';
 };
 
@@ -66,14 +66,14 @@ const LabReports = ({ onBack }) => {
             if (authLoading || patientLoading) return undefined;
             // Loading finished without a patient record → don't spin forever
             setIsLoading(false);
-            setFetchError("We couldn't load your reports. Please try again.");
+            setFetchError("We Couldn't Load Your Reports. Please Try Again.");
             return undefined;
         }
 
         if (!identity.patientId && !identity.email) {
             setIsLoading(false);
             console.error('Reports: patient record has no patient_id or email');
-            setFetchError("We couldn't load your reports. Please try again.");
+            setFetchError("We Couldn't Load Your Reports. Please Try Again.");
             return undefined;
         }
 
@@ -132,7 +132,7 @@ const LabReports = ({ onBack }) => {
                 if (!cancelled) {
                     // Technical details stay in the console; patients get a friendly message
                     console.error('Report fetch failed:', error);
-                    setFetchError("We couldn't load your reports. Please try again.");
+                    setFetchError("We Couldn't Load Your Reports. Please Try Again.");
                 }
             } finally {
                 if (!cancelled) {
@@ -174,7 +174,7 @@ const LabReports = ({ onBack }) => {
 
     const handleDeleteReport = async (reportId) => {
         if (!reportId) {
-            throw new Error('Report ID is missing.');
+            throw new Error('Report ID Is Missing.');
         }
 
         await fetchFromPatientWebhook('patient/report/delete', auth, {
@@ -190,7 +190,7 @@ const LabReports = ({ onBack }) => {
 
     const renderHeroBanner = (reportCount = null, isLoadingCount = false) => (
         <HeroBanner
-            title="Lab reports"
+            title="Lab Reports"
             label="HEALTH TRACKING"
             onBack={onBack}
             backText="Back to Protocol"
@@ -214,8 +214,9 @@ const LabReports = ({ onBack }) => {
     }
 
     if (view === 'upload') {
+        // No hero banner on this view, so leave a gap below the header
         return (
-            <div className="reports-container">
+            <div className="reports-container" style={{ paddingTop: '16px' }}>
                 <ReportUpload
                     onBack={() => setView('list')}
                     onSuccess={() => setView('list')}

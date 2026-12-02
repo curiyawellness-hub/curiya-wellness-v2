@@ -1,21 +1,28 @@
 import React, { useState, useEffect, useRef } from 'react';
 import HeroBanner from '../components/ui/HeroBanner';
-import { Sprout, Pill } from 'lucide-react';
+import { Sprout, Pill, Leaf } from 'lucide-react';
 import BillSummary from '../components/features/prescription/BillSummary';
 import MedicineList from '../components/features/prescription/MedicineList';
 import OrderStatus from '../components/features/prescription/OrderStatus';
 import { useAuth } from '../services/AuthContext';
-import GlobalShimmer from '../components/ui/GlobalShimmer';
+import { BriefCard, SectionLabel, ContentLoader } from '../components/ui/PageSections';
 import {
     fetchFromPatientWebhook
 } from '../services/patientApi';
 
-const ShimmerLoader = () => (
-    <div style={{ padding: '12px 0' }}>
-        <GlobalShimmer type="row" count={1} style={{ width: '60%' }} />
-        <GlobalShimmer type="card" count={3} />
-    </div>
-);
+// What n8n's payment result means for the page: 'success', 'failed' or null (nothing to show).
+// `attempt` is the result as it stood when the patient tapped Pay (null if they haven't):
+// during an attempt only a newer result counts, because Notion keeps the last failure
+// until the new attempt's result arrives.
+const readPaymentOutcome = (payment, attempt) => {
+    const status = payment?.status;
+    if (status === 'PAID') return 'success';
+    if (!attempt) return status === 'FAILED' ? 'failed' : null;
+
+    const time = payment?.time || '';
+    const isNewResult = time ? time !== attempt.time : attempt.status !== 'FAILED';
+    return status === 'FAILED' && isNewResult ? 'failed' : null;
+};
 
 const Prescription = ({ onBack }) => {
     const auth = useAuth();
@@ -29,9 +36,8 @@ const Prescription = ({ onBack }) => {
     const [isPolling, setIsPolling] = useState(false);
     const [pollOutcome, setPollOutcome] = useState(null);
     const [pollingStartTime, setPollingStartTime] = useState(null);
-    // Set when the patient retries after a failure: Notion keeps saying "Payment Failed"
-    // until the new attempt succeeds, so that old status must not end the retry early
-    const ignoreStaleFailure = useRef(false);
+    // The payment result when the patient tapped Pay; cleared once the attempt's result is in
+    const payAttempt = useRef(null);
 
     useEffect(() => {
         setIsVisible(true);
@@ -57,13 +63,14 @@ const Prescription = ({ onBack }) => {
                 setError(false);
 
                 // Detect Payment Outcomes
-                if (data.status === 'Meds pending' || data.status === 'Meds Sent') {
-                    ignoreStaleFailure.current = false;
-                    setPollOutcome('success');
+                const outcome = readPaymentOutcome(data.payment, payAttempt.current);
+                if (outcome) {
+                    payAttempt.current = null;
+                    setPollOutcome(outcome);
                     setIsPolling(false);
-                } else if (data.status === 'Payment Failed' && !ignoreStaleFailure.current) {
-                    setPollOutcome('failed');
-                    setIsPolling(false);
+                } else if (!payAttempt.current) {
+                    // Nothing in progress and nothing to report (e.g. a new bill) → show the bill
+                    setPollOutcome(null);
                 }
             } else {
                 setError(true);
@@ -133,15 +140,21 @@ const Prescription = ({ onBack }) => {
         };
     }, [isPolling, pollOutcome, pollingStartTime, user?.idToken]);
 
+    const rememberCurrentResult = () => {
+        const payment = localPatientData?.payment;
+        payAttempt.current = { status: payment?.status || '', time: payment?.time || '' };
+    };
+
     const handlePayInitiated = () => {
-        ignoreStaleFailure.current = localPatientData?.status === 'Payment Failed';
+        rememberCurrentResult();
         setIsPolling(true);
         setPollingStartTime(Date.now());
         setPollOutcome(null);
     };
 
+    // "Check Again" after a timeout: still the same attempt, so keep what was remembered at the tap
     const handleRestartPolling = () => {
-        ignoreStaleFailure.current = localPatientData?.status === 'Payment Failed';
+        if (!payAttempt.current) rememberCurrentResult();
         setIsPolling(true);
         setPollingStartTime(Date.now());
         setPollOutcome(null);
@@ -162,16 +175,27 @@ const Prescription = ({ onBack }) => {
             label="WELLNESS PLAN"
             onBack={onBack}
             backText="Back to Protocol"
-            badge={isLoadingCount ? "– –" : `${medCount || 0} Item${medCount === 1 ? '' : 's'}`}
+            badge={isLoadingCount ? "--" : `${medCount || 0} Item${medCount === 1 ? '' : 's'}`}
             badgeIcon={<Pill size={12} strokeWidth={2.5} />}
         />
+    );
+
+    // Shown straight away on every state; only the supplements wait for the server
+    const renderIntro = (medCount = null, isLoadingCount = false) => (
+        <>
+            {renderHeroBanner(medCount, isLoadingCount)}
+            <BriefCard icon={Leaf} title="Your Personalised Healing Protocol" subtitle="Chosen for Your Healing">
+                Natural Supplements Prescribed by Your Practitioner, with Dosage and How to Take Them.
+            </BriefCard>
+            <SectionLabel>YOUR SUPPLEMENTS</SectionLabel>
+        </>
     );
 
     if (loading && !localPatientData) {
         return (
             <div>
-                {renderHeroBanner(0, true)}
-                <ShimmerLoader />
+                {renderIntro(0, true)}
+                <ContentLoader count={3} />
             </div>
         );
     }
@@ -184,7 +208,7 @@ const Prescription = ({ onBack }) => {
     if (error || !localPatientData || (!hasMedicines && !hasBilling)) {
         return (
             <div>
-                {renderHeroBanner()}
+                {renderIntro()}
 
                 <div style={{
                     padding: '40px 24px',
@@ -220,7 +244,7 @@ const Prescription = ({ onBack }) => {
                         color: colors.g1,
                         margin: 0,
                     }}>
-                        Your wellness plan is on its way
+                        Your Wellness Plan Is on Its Way
                     </h2>
                     <p style={{
                         fontFamily: 'var(--font-body)',
@@ -231,7 +255,7 @@ const Prescription = ({ onBack }) => {
                         margin: 0,
                         opacity: 0.85,
                     }}>
-                        Your personalised natural supplement protocol is being carefully put together by your health practitioner. Check back soon.
+                        Your Personalised Natural Supplement Protocol Is Being Carefully Put Together by Your Health Practitioner. Check Back Soon.
                     </p>
                 </div>
             </div>
@@ -240,7 +264,7 @@ const Prescription = ({ onBack }) => {
 
     return (
         <div>
-            {renderHeroBanner(prescriptions.length)}
+            {renderIntro(prescriptions.length)}
 
             {hasMedicines && (
                 <MedicineList 
@@ -266,8 +290,8 @@ const Prescription = ({ onBack }) => {
                     <BillSummary
                         billing={billing}
                         payment={localPatientData.payment}
-                        trackingId={localPatientData.trackingId || localPatientData.tracking_id}
                         pollOutcome={pollOutcome}
+                        isWaiting={isPolling && !pollOutcome}
                         onPayInitiated={handlePayInitiated}
                         onRestartPolling={handleRestartPolling}
                         patientId={patientId}

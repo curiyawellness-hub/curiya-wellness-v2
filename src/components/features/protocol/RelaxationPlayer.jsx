@@ -11,11 +11,11 @@ import '../../ui/shimmer.css';
 const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
     <div>
         <HeroBanner
-            title="Sleep & recovery"
+            title="Sleep & Recovery"
             label="AUDIO SESSIONS"
             onBack={onBack}
             backText="Back to Protocol"
-            badge="0 tracks"
+            badge="0 Tracks"
         />
         
         <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
@@ -52,7 +52,7 @@ const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
                         marginBottom: '12px', 
                         fontWeight: 600,
                         fontSize: '1.25rem' 
-                    }}>{error ? 'Could not load sessions' : 'No audio sessions available'}</h2>
+                    }}>{error ? 'Could Not Load Sessions' : 'No Audio Sessions Available'}</h2>
                     <p style={{
                         fontFamily: 'var(--font-body)',
                         color: '#2D5E44',
@@ -63,8 +63,8 @@ const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
                         fontWeight: 400
                     }}>
                         {error
-                            ? "We couldn't load your sessions. Please try again."
-                            : 'Your relaxation sessions will appear here once they are added. Please check back later.'}
+                            ? "We Couldn't Load Your Sessions. Please Try Again."
+                            : 'Your Relaxation Sessions Will Appear Here Once They Are Added. Please Check Back Later.'}
                     </p>
                     {error && (
                         <button
@@ -73,7 +73,7 @@ const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
                             className="btn-primary"
                             style={{ width: 'auto', margin: '20px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
                         >
-                            <RefreshCw size={15} /> {isRetrying ? 'Trying…' : 'Try again'}
+                            <RefreshCw size={15} /> {isRetrying ? 'Trying…' : 'Try Again'}
                         </button>
                     )}
                 </div>
@@ -204,7 +204,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
     return (
         <div>
             <HeroBanner
-                title="Sleep & recovery"
+                title="Sleep & Recovery"
                 label="AUDIO SESSIONS"
                 onBack={handleBack}
                 backText="Back to Protocol"
@@ -413,7 +413,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                         color: '#1B4332', 
                                         fontWeight: 600 
                                     }}>
-                                        {playlist.length} sessions
+                                        {playlist.length} Sessions
                                     </span>
                                 </div>
 

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Card from '../../ui/Card';
 import Button from '../../ui/Button';
-import { MapPin, Phone, User, Save, Loader2 } from 'lucide-react';
+import { MapPin, Phone, User, Save, Loader2, Map as MapIcon, Hash } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
 import {
     buildPatientScopedBody,
@@ -13,6 +13,32 @@ import {
     resolvePatientIdentity
 } from '../../../services/patientApi';
 
+
+// Soft green fill and a visible border so fields stand out on the white card
+const fieldStyle = {
+    width: '100%',
+    height: '54px',
+    borderRadius: '16px',
+    border: '1px solid rgba(27, 67, 50, 0.14)',
+    background: 'rgba(63, 100, 55, 0.05)',
+    fontSize: '1rem',
+    outline: 'none',
+    transition: 'all 0.2s ease',
+    color: 'var(--color-primary-dark)'
+};
+
+const fieldIconStyle = {
+    position: 'absolute',
+    left: '14px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    color: 'var(--color-primary)',
+    display: 'flex',
+    alignItems: 'center',
+    opacity: 0.75,
+    zIndex: 1,
+    pointerEvents: 'none'
+};
 
 const InputField = ({ label, icon: Icon, ...props }) => (
     <div style={{ marginBottom: '20px' }}>
@@ -30,35 +56,13 @@ const InputField = ({ label, icon: Icon, ...props }) => (
         </label>
         <div style={{ position: 'relative' }}>
             {Icon && (
-                <div style={{
-                    position: 'absolute',
-                    left: '14px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--color-primary)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    opacity: 0.7
-                }}>
+                <div style={fieldIconStyle}>
                     <Icon size={18} />
                 </div>
             )}
             <input
-                style={{
-                    width: '100%',
-                    padding: Icon ? '14px 14px 14px 44px' : '14px',
-                    borderRadius: '16px',
-                    border: '1px solid rgba(255, 255, 255, 0.4)',
-                    background: 'rgba(255, 255, 255, 0.75)',
-                    backdropFilter: 'blur(20px) saturate(180%)',
-                    WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-                    fontSize: '1rem',
-                    outline: 'none',
-                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                    color: 'var(--color-primary-dark)',
-                    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.02)'
-                }}
-                className="glass-input"
+                style={{ ...fieldStyle, padding: Icon ? '14px 14px 14px 44px' : '14px' }}
+                className="profile-field"
                 {...props}
             />
         </div>
@@ -153,6 +157,7 @@ const AddressForm = ({ onSave, initialData = {} }) => {
 
     return (
         <Card title="Delivery Details" className="glass-card" style={{ padding: '24px' }}>
+            <style>{`.profile-field:focus { border-color: #40916C !important; background-color: #ffffff !important; box-shadow: 0 0 0 3px rgba(64, 145, 108, 0.15); }`}</style>
             <form onSubmit={handleSubmit}>
                 <InputField
                     label="Full Name"
@@ -197,22 +202,18 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                         }}>
                             State
                         </label>
+                        <div style={{ position: 'relative' }}>
+                        <div style={fieldIconStyle}>
+                            <MapIcon size={18} />
+                        </div>
                         <select
                             name="state"
+                            className="profile-field"
                             value={formData.state}
                             onChange={handleChange}
                             style={{
-                                width: '100%',
-                                padding: '14px',
-                                borderRadius: '16px',
-                                border: '1px solid rgba(255, 255, 255, 0.4)',
-                                background: 'rgba(255, 255, 255, 0.75)',
-                                backdropFilter: 'blur(20px) saturate(180%)',
-                                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-                                height: '54px',
-                                fontSize: '1rem',
-                                color: 'var(--color-primary-dark)',
-                                outline: 'none',
+                                ...fieldStyle,
+                                padding: '14px 36px 14px 44px',
                                 appearance: 'none',
                                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%232F5E44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'%3E%3C/path%3E%3C/svg%3E")`,
                                 backgroundRepeat: 'no-repeat',
@@ -259,11 +260,14 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                             <option value="Uttarakhand">Uttarakhand</option>
                             <option value="West Bengal">West Bengal</option>
                         </select>
+                        </div>
                     </div>
 
                     <InputField
                         label="Pincode"
                         name="pincode"
+                        icon={Hash}
+                        inputMode="numeric"
                         value={formData.pincode}
                         onChange={handleChange}
                         placeholder="000000"

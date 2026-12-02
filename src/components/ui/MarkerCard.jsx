@@ -89,6 +89,16 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
 
     const tagPos = Math.max(8, Math.min(92, dotPos));
 
+    // Bar labels: a grey scale end too close to a green range bound would print on top of it
+    // (e.g. "0" and "0" when the range starts at 0), so the grey one is left out
+    const LABEL_GAP = 15; // % of the bar
+    const EDGE = 5; // % of the bar; a bound this close to an end is aligned to the end, not centred
+    const greenEnd = greenStart + greenWidth;
+    const showTrackMin = greenStart >= LABEL_GAP;
+    const showTrackMax = 100 - greenEnd >= LABEL_GAP;
+    const minLabelPos = greenStart < EDGE ? { left: 0 } : { left: `${greenStart}%`, transform: 'translateX(-50%)' };
+    const maxLabelPos = greenEnd > 100 - EDGE ? { right: 0 } : { left: `${greenEnd}%`, transform: 'translateX(-50%)' };
+
     return (
         <div style={{
             background: '#ffffff',
@@ -129,8 +139,8 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
             {/* Ref range text */}
             <p style={{ fontSize: '10px', color: 'var(--color-secondary)', fontWeight: 500, margin: '0 0 10px' }}>
                 {hasExactRange
-                    ? `Normal range: ${refMin} – ${refMax}${unit ? ' ' + unit : ''}`
-                    : 'Normal range: —'}
+                    ? `Normal Range: ${refMin} – ${refMax}${unit ? ' ' + unit : ''}`
+                    : 'Normal Range: —'}
             </p>
 
             {/* Range bar — always visible */}
@@ -175,18 +185,22 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
                 <div style={{ position: 'relative', height: '16px', marginTop: '6px' }}>
                     {hasExactRange ? (
                         <>
-                            <span style={{ position: 'absolute', left: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
-                                {Math.round(trackMin * 10) / 10}
-                            </span>
-                            <span style={{ position: 'absolute', left: `${greenStart}%`, transform: 'translateX(-50%)', fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
+                            {showTrackMin && (
+                                <span style={{ position: 'absolute', left: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
+                                    {Math.round(trackMin * 10) / 10}
+                                </span>
+                            )}
+                            <span style={{ position: 'absolute', ...minLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
                                 {refMin}
                             </span>
-                            <span style={{ position: 'absolute', left: `${greenStart + greenWidth}%`, transform: 'translateX(-50%)', fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
+                            <span style={{ position: 'absolute', ...maxLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
                                 {refMax}
                             </span>
-                            <span style={{ position: 'absolute', right: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
-                                {Math.round(trackMax * 10) / 10}
-                            </span>
+                            {showTrackMax && (
+                                <span style={{ position: 'absolute', right: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
+                                    {Math.round(trackMax * 10) / 10}
+                                </span>
+                            )}
                         </>
                     ) : (
                         <>

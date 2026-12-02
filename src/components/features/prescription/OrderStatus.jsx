@@ -205,7 +205,7 @@ const OrderStatus = ({ patientData }) => {
                 </div>
                 <div>
                     <h2 style={{ margin: 0, fontSize: '1.25rem', fontFamily: 'var(--font-heading)' }}>Payment Successful!</h2>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-secondary)', fontWeight: 500 }}>Transaction completed successfully</p>
+                    <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--color-secondary)', fontWeight: 500 }}>Transaction Completed Successfully</p>
                 </div>
             </div>
 
@@ -252,9 +252,9 @@ const OrderStatus = ({ patientData }) => {
                 ) : (
                     <div style={{ textAlign: 'center' }}>
                         <Clock size={28} style={{ color: '#52b788', marginBottom: '12px', opacity: 0.8 }} />
-                        <h3 style={{ fontSize: '1.1rem', marginBottom: '4px', fontFamily: 'var(--font-heading)' }}>Packing your order</h3>
+                        <h3 style={{ fontSize: '1.1rem', marginBottom: '4px', fontFamily: 'var(--font-heading)' }}>Packing Your Order</h3>
                         <p style={{ fontSize: '0.9rem', color: 'var(--color-secondary)', marginBottom: '12px', fontWeight: 500, lineHeight: 1.4 }}>
-                            {message || "Your order is being prepared. Tracking details will appear here once dispatched."}
+                            {message || "Your Order Is Being Prepared. Tracking Details Will Appear Here Once Dispatched."}
                         </p>
                         <div style={{ 
                             fontSize: '11px', 
@@ -265,7 +265,7 @@ const OrderStatus = ({ patientData }) => {
                             display: 'inline-block',
                             fontWeight: 600
                         }}>
-                            Updates automatically once shipped
+                            Updates Automatically Once Shipped
                         </div>
                     </div>
                 )}

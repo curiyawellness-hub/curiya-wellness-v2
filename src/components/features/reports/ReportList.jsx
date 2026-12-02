@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BriefCard, SectionLabel, ContentLoader } from '../../ui/PageSections';
 import { FileText, ChevronRight, Plus, AlertCircle, ClipboardList, Upload, ChevronLeft, RefreshCw } from 'lucide-react';
 
 const colors = {
@@ -98,53 +99,30 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
 
     // ── Upload Info Card (like "Follow for 2 Weeks") ──────────────────────
     const uploadCard = (
-        <div style={{ ...heroCardStyle, padding: '18px 20px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                <div style={{
-                    width: '38px', height: '38px', borderRadius: '13px',
-                    background: `linear-gradient(135deg, ${colors.g3}, ${colors.g2})`,
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: '0 3px 10px rgba(45,106,79,0.15)', flexShrink: 0
-                }}>
-                    <Upload size={18} color="white" />
-                </div>
-                <div>
-                    <div style={{ fontFamily: 'var(--font-heading)', fontSize: '14px', fontWeight: 600, color: colors.g1 }}>Upload your reports</div>
-                    <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Share results with your doctor</div>
-                </div>
-            </div>
-            <div style={{ height: '1px', background: 'rgba(82,183,136,0.15)', marginBottom: '10px' }} />
-            <div style={{ fontSize: '12.5px', color: colors.g2, lineHeight: 1.65 }}>
-                Upload blood work, scans, or lab reports so your doctor can review them and refine your care plan.
-            </div>
-        </div>
+        <BriefCard icon={Upload} title="Upload Your Reports" subtitle="Share Results with Your Doctor">
+            Upload Blood Work, Scans, or Lab Reports so Your Doctor Can Review Them and Refine Your Care Plan.
+        </BriefCard>
     );
 
     // ── Loading ───────────────────────────────────────────────────────────
     if (isLoading) return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div>
             {showHeader && heroBanner}
             {uploadCard}
-            <div style={{ padding: '0 4px 6px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.14em', color: colors.g4 }}>YOUR REPORTS</div>
-            {[1, 2, 3].map(i => (
-                <div key={i} style={{
-                    ...heroCardStyle,
-                    height: '76px',
-                    background: 'rgba(255,255,255,0.05)',
-                    animation: 'shimmer 1.5s infinite linear',
-                }} />
-            ))}
-            <style>{`@keyframes shimmer { 0%{opacity:0.5} 50%{opacity:1} 100%{opacity:0.5} }`}</style>
+            <SectionLabel>YOUR REPORTS</SectionLabel>
+            <ContentLoader count={3} />
         </div>
     );
 
     // ── Error ─────────────────────────────────────────────────────────────
     if (fetchError) return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div>
             {showHeader && heroBanner}
+            {uploadCard}
+            <SectionLabel>YOUR REPORTS</SectionLabel>
             <div style={{ ...heroCardStyle, padding: '32px 20px', textAlign: 'center' }}>
                 <AlertCircle size={32} style={{ marginBottom: '12px', opacity: 0.7, color: colors.g1 }} />
-                <p style={{ fontWeight: 600, marginBottom: '4px', color: colors.g1 }}>Could not load reports</p>
+                <p style={{ fontWeight: 600, marginBottom: '4px', color: colors.g1 }}>Could Not Load Reports</p>
                 <p style={{ fontSize: '0.85rem', opacity: 0.7, color: colors.g2 }}>{fetchError}</p>
                 {onRetry && (
                     <button
@@ -152,7 +130,7 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
                         className="btn-primary"
                         style={{ width: 'auto', margin: '16px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
                     >
-                        <RefreshCw size={15} /> Try again
+                        <RefreshCw size={15} /> Try Again
                     </button>
                 )}
             </div>
@@ -167,9 +145,9 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
             <div style={{ opacity: isVisible ? 1 : 0, transform: isVisible ? 'translateY(0)' : 'translateY(10px)', transition: 'all 0.4s ease 0.1s' }}>
                 <div style={{ ...heroCardStyle, padding: '36px 24px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
                     <ClipboardList size={40} strokeWidth={1.5} style={{ color: colors.g3, opacity: 0.75 }} />
-                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Start tracking your progress</h2>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Start Tracking Your Progress</h2>
                     <p style={{ fontSize: '0.9rem', color: colors.g2, lineHeight: 1.6, maxWidth: '240px', margin: 0, opacity: 0.85 }}>
-                        Upload lab reports so your doctor can monitor your health and refine your care.
+                        Upload Lab Reports so Your Doctor Can Monitor Your Health and Refine Your Care.
                     </p>
                     <button
                         onClick={onUpload}
@@ -182,7 +160,7 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
                             cursor: 'pointer', boxShadow: '0 4px 12px rgba(45,106,79,0.25)',
                         }}
                     >
-                        <Plus size={16} /> Upload your first report
+                        <Plus size={16} /> Upload Your First Report
                     </button>
                 </div>
             </div>
@@ -196,7 +174,7 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
             {uploadCard}
 
             {/* Section Label */}
-            <div style={{ padding: '0 4px 8px', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.14em', color: colors.g4 }}>YOUR REPORTS</div>
+            <SectionLabel>YOUR REPORTS</SectionLabel>
 
             {/* Report Cards */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -285,8 +263,8 @@ const ReportList = ({ reports = [], isLoading, fetchError, onRetry, onSelect, on
                             <Plus size={22} color={colors.g2} />
                         </div>
                         <div style={{ flex: 1 }}>
-                            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 600, color: colors.g1 }}>Upload another report</div>
-                            <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Add to your health records</div>
+                            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '15px', fontWeight: 600, color: colors.g1 }}>Upload Another Report</div>
+                            <div style={{ fontSize: '11px', color: colors.g4, marginTop: '2px', fontWeight: 500 }}>Add to Your Health Records</div>
                         </div>
                         <button style={{
                             height: '34px', borderRadius: '11px',

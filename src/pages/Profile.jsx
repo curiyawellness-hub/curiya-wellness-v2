@@ -2,10 +2,45 @@ import React, { useState, useEffect } from 'react';
 import AddressForm from '../components/features/profile/AddressForm';
 import SavedAddress from '../components/features/profile/SavedAddress';
 import HeroBanner from '../components/ui/HeroBanner';
+import { BriefCard, SectionLabel } from '../components/ui/PageSections';
+import { UserRound, Mail } from 'lucide-react';
 import { useAuth } from '../services/AuthContext';
 
+// "Asha Rao" → "AR"
+const initialsOf = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || '?';
+
+// Name and email from the Google sign-in (no Patient ID on purpose)
+const AccountCard = ({ name, email }) => (
+    <div style={{
+        position: 'relative', overflow: 'hidden', borderRadius: '24px', padding: '16px 18px', marginBottom: '16px',
+        background: 'var(--glass-bg)', border: 'var(--glass-border)', boxShadow: 'var(--glass-shadow)',
+        backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
+        WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))',
+        display: 'flex', alignItems: 'center', gap: '14px'
+    }}>
+        <div style={{
+            width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
+            background: 'linear-gradient(135deg, #40916C, #2D6A4F)', color: '#ffffff',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: '17px',
+            boxShadow: '0 3px 10px rgba(45,106,79,0.2)'
+        }}>
+            {initialsOf(name)}
+        </div>
+        <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '16px', fontWeight: 600, color: '#1B4332' }}>{name || 'Your Account'}</div>
+            {email && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', fontSize: '12.5px', color: '#2D6A4F', overflow: 'hidden' }}>
+                    <Mail size={13} style={{ flexShrink: 0, opacity: 0.8 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</span>
+                </div>
+            )}
+        </div>
+    </div>
+);
+
 const Profile = () => {
-    const { patientData } = useAuth();
+    const { patientData, user } = useAuth();
     const [savedData, setSavedData] = useState(null);
     const [isEditing, setIsEditing] = useState(false);
     const [hasInitialized, setHasInitialized] = useState(false);
@@ -78,7 +113,17 @@ const Profile = () => {
                 title="My Profile"
                 label="ACCOUNT SETTINGS"
                 backText="Back to Home"
+                badge={savedData?.address ? 'Address Saved' : 'Not Added'}
             />
+
+            <BriefCard icon={UserRound} title="Your Profile" subtitle="Account and Delivery Details">
+                Keep Your Delivery Address Up to Date. It Is Used Only to Deliver Your Prescribed Medicines.
+            </BriefCard>
+
+            <SectionLabel>YOUR ACCOUNT</SectionLabel>
+            <AccountCard name={user?.name} email={user?.email} />
+
+            <SectionLabel>YOUR ADDRESS</SectionLabel>
 
             <div style={{ flex: 1 }}>
                 {patientData?.config?.featureFlags?.delivery_enabled === false ? (
@@ -91,7 +136,7 @@ const Profile = () => {
                         border: '1px solid var(--color-border)',
                         boxShadow: 'var(--shadow-card)'
                     }}>
-                        <p style={{ opacity: 0.8 }}>Delivery address management is currently unavailable.</p>
+                        <p style={{ opacity: 0.8 }}>Delivery Address Management Is Currently Unavailable.</p>
                     </div>
                 ) : (isEditing || !savedData) ? (
                     <AddressForm onSave={handleSave} initialData={savedData || {}} />

@@ -32,7 +32,7 @@ function AppContent() {
         fontFamily: 'sans-serif'
       }}>
         <div style={{ fontSize: '1.5rem', fontWeight: 600, marginBottom: '10px' }}>Curiya Wellness</div>
-        <div style={{ opacity: 0.65, fontSize: '0.9rem' }}>Initializing your experience...</div>
+        <div style={{ opacity: 0.65, fontSize: '0.9rem' }}>Initializing Your Experience...</div>
       </div>
     );
   }

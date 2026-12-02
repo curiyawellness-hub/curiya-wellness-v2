@@ -111,7 +111,7 @@ export const AuthProvider = ({ children }) => {
         } catch (err) {
             console.error('Patient data fetch failed:', err);
             if (!isSilent) {
-                setAccessError(err.message || 'Unable to load patient data.');
+                setAccessError(err.message || 'Unable to Load Patient Data.');
             }
             throw err;
         } finally {
@@ -171,7 +171,7 @@ export const AuthProvider = ({ children }) => {
         } catch (err) {
             console.error('Access verification failed:', err);
             if (!isSilent) {
-                setAccessError(err.message || 'System offline. Please try again later.');
+                setAccessError(err.message || 'System Offline. Please Try Again Later.');
             }
             return false;
         }
@@ -179,7 +179,7 @@ export const AuthProvider = ({ children }) => {
 
     const getValidToken = useCallback(async () => {
         if (!user?.idToken) {
-            throw new Error('No user session found. Please log in.');
+            throw new Error('No User Session Found. Please Log In.');
         }
 
         if (import.meta.env.DEV && user.idToken === 'mock-token') {
@@ -201,7 +201,7 @@ export const AuthProvider = ({ children }) => {
             if (error.message === 'Session expired. Please log in again.') {
                 throw error;
             }
-            throw new Error('Failed to validate session. Please log in again.');
+            throw new Error('Failed to Validate Session. Please Log In Again.');
         }
     }, [user, logout]);
 

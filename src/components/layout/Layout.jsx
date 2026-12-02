@@ -1,6 +1,7 @@
 import React from 'react';
 import Header from './Header';
 import BottomNav from './BottomNav';
+import ScrollTopButton from './ScrollTopButton';
 
 const Layout = ({ children, activeTab, onTabChange, flags }) => {
     return (
@@ -17,6 +18,7 @@ const Layout = ({ children, activeTab, onTabChange, flags }) => {
                     </div>
                 </main>
             </div>
+            <ScrollTopButton />
             <BottomNav activeTab={activeTab} onTabChange={onTabChange} flags={flags} />
         </>
     );

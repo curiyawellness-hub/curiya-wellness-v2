@@ -59,7 +59,7 @@ const Header = () => {
                         transition: 'all 0.2s ease',
                         padding: 0,
                     }}
-                    title="Log out"
+                    title="Log Out"
                 >
                     <LogOut size={16} color="rgba(255,255,255,0.80)" />
                 </button>

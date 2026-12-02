@@ -115,7 +115,7 @@ const AuthScreen = ({ error: propError }) => {
                                 onClick={() => { logout(); setLocalError(null); }}
                                 style={{ width: '100%', padding: '14px', background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(63,100,55,0.28)' }}
                             >
-                                <RefreshCw size={15} /> Try another account
+                                <RefreshCw size={15} /> Try Another Account
                             </button>
                             <button
                                 onClick={handleWhatsAppHelp}
@@ -137,7 +137,7 @@ const AuthScreen = ({ error: propError }) => {
                             lineHeight: 1.5,
                             marginBottom: '6px',
                         }}>
-                            "Your personalized wellness journey begins here."
+                            "Your Personalized Wellness Journey Begins Here."
                         </p>
                         <p style={{
                             fontSize: '0.72rem', fontWeight: 700,
@@ -153,7 +153,7 @@ const AuthScreen = ({ error: propError }) => {
 
                         {/* Sign in */}
                         <p style={{ fontSize: '0.82rem', color: 'var(--color-secondary)', fontWeight: 500, marginBottom: '16px' }}>
-                            Sign in to access your care dashboard
+                            Sign In to Access Your Care Dashboard
                         </p>
                         <GoogleLogin
                             onSuccess={handleGoogleSuccess}
@@ -164,7 +164,7 @@ const AuthScreen = ({ error: propError }) => {
                             width="280"
                         />
                         <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textAlign: 'center', lineHeight: 1.6, marginTop: '16px', maxWidth: '260px' }}>
-                            By continuing, you agree to our terms of service and privacy policy.
+                            By Continuing, You Agree to Our Terms of Service and Privacy Policy.
                         </p>
                     </div>
                 )}

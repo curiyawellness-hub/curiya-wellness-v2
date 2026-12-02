@@ -1,6 +1,6 @@
 import React from 'react';
 import Card from '../../ui/Card';
-import { Calendar, User, Activity } from 'lucide-react';
+import { Calendar, User, Activity, CalendarClock, Clock } from 'lucide-react';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -40,19 +40,19 @@ const formatDate = (dateValue) => {
 };
 
 const STATUS_MAP = {
-    'Cons. Pending':      { label: 'Consult pending',   color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
-    'Follow Up':          { label: 'Follow-up due',      color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
-    'Rep. Pending':       { label: 'Report due',         color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
-    'Meds Prescribed':    { label: 'Meds prescribed',    color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
-    'Bill Error':         { label: 'Meds prescribed',    color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
-    'Payment Link Ready': { label: 'Payment due',        color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
-    'Fare Pending':       { label: 'Payment due',        color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
-    'Payment Failed':     { label: 'Payment failed',     color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
-    'Meds pending':       { label: 'Packing meds',       color: '#2563eb', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.20)' },
-    'Meds Sent':          { label: 'Meds dispatched',    color: '#2563eb', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.20)' },
-    'On Treatment':       { label: 'In treatment',       color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
-    'On Hold':            { label: 'Treatment paused',   color: '#6b7280', bg: 'rgba(107,114,128,0.08)', border: 'rgba(107,114,128,0.18)' },
-    'Dropped':            { label: 'Case closed',        color: '#6b7280', bg: 'rgba(107,114,128,0.08)', border: 'rgba(107,114,128,0.18)' },
+    'Cons. Pending':      { label: 'Consult Pending',   color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
+    'Follow Up':          { label: 'Follow-Up Due',      color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
+    'Rep. Pending':       { label: 'Report Due',         color: '#d97706', bg: 'rgba(217,119,6,0.10)',   border: 'rgba(217,119,6,0.22)' },
+    'Meds Prescribed':    { label: 'Meds Prescribed',    color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
+    'Bill Error':         { label: 'Meds Prescribed',    color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
+    'Payment Link Ready': { label: 'Payment Due',        color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
+    'Fare Pending':       { label: 'Payment Due',        color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
+    'Payment Failed':     { label: 'Payment Failed',     color: '#dc2626', bg: 'rgba(220,38,38,0.08)',   border: 'rgba(220,38,38,0.20)' },
+    'Meds pending':       { label: 'Packing Meds',       color: '#2563eb', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.20)' },
+    'Meds Sent':          { label: 'Meds Dispatched',    color: '#2563eb', bg: 'rgba(37,99,235,0.08)',   border: 'rgba(37,99,235,0.20)' },
+    'On Treatment':       { label: 'In Treatment',       color: '#16a34a', bg: 'rgba(22,163,74,0.09)',   border: 'rgba(22,163,74,0.22)' },
+    'On Hold':            { label: 'Treatment Paused',   color: '#6b7280', bg: 'rgba(107,114,128,0.08)', border: 'rgba(107,114,128,0.18)' },
+    'Dropped':            { label: 'Case Closed',        color: '#6b7280', bg: 'rgba(107,114,128,0.08)', border: 'rgba(107,114,128,0.18)' },
 };
 
 const mapStatus = (statusValue) => {
@@ -100,7 +100,12 @@ const InfoRow = ({ icon: Icon, label, value, highlight = false, isSmall = false 
     </div>
 );
 
-const ConsultationInfo = ({ doctor, complaint, consultDate, followUp, status }) => {
+const ConsultationInfo = ({
+    doctor, complaint, consultDate, followUp, status,
+    followUpSlot = '', rescheduledBy = '', changesUsed = 0, maxChanges = 2, canReschedule = false, onReschedule, onContact
+}) => {
+    const hasFollowUp = formatDate(followUp) !== '--/--/--';
+
     return (
         <Card
             className="action-card"
@@ -117,15 +122,15 @@ const ConsultationInfo = ({ doctor, complaint, consultDate, followUp, status }) 
                 fontSize: '1.1rem', color: 'var(--color-primary-dark)',
                 marginBottom: '16px', fontWeight: 600
             }}>
-                Your care summary
+                Your Care Summary
             </h3>
 
             <div style={{ marginBottom: '16px' }}>
-                <InfoRow icon={User} label="Your doctor" value={doctor} highlight />
+                <InfoRow icon={User} label="Your Doctor" value={doctor} highlight />
             </div>
 
             <div style={{ marginBottom: '16px' }}>
-                <InfoRow icon={Activity} label="Primary concern" value={complaint} />
+                <InfoRow icon={Activity} label="Primary Concern" value={complaint} />
             </div>
 
             {/* Dates — light tinted inner panel */}
@@ -136,9 +141,50 @@ const ConsultationInfo = ({ doctor, complaint, consultDate, followUp, status }) 
                 borderRadius: '14px', padding: '12px',
                 border: '1px solid rgba(63,100,55,0.08)',
             }}>
-                <InfoRow icon={Calendar} label="Consultation date" value={formatDate(consultDate)} isSmall />
-                <InfoRow icon={Calendar} label="Next follow-up" value={formatDate(followUp)} isSmall />
+                <InfoRow icon={Calendar} label="Consultation Date" value={formatDate(consultDate)} isSmall />
+                <InfoRow icon={Calendar} label="Next Follow-Up" value={formatDate(followUp)} isSmall />
             </div>
+
+            {/* Who last changed the follow-up date, and the chosen time of day */}
+            {hasFollowUp && (followUpSlot || rescheduledBy) && (
+                <div style={{
+                    display: 'flex', alignItems: 'center', gap: '8px', margin: '-6px 0 16px',
+                    fontSize: '0.78rem', color: 'var(--color-secondary)',
+                }}>
+                    <Clock size={14} color="#3f6437" style={{ flexShrink: 0 }} />
+                    <span>
+                        {[
+                            followUpSlot && `${followUpSlot} Call`,
+                            rescheduledBy === 'Patient' && `Rescheduled by You (${changesUsed} of ${maxChanges} Changes Used)`,
+                            rescheduledBy === 'Team' && 'Moved by Our Team',
+                        ].filter(Boolean).join(' · ')}
+                    </span>
+                </div>
+            )}
+
+            {hasFollowUp && (canReschedule ? (
+                <button
+                    onClick={onReschedule}
+                    style={{
+                        width: '100%', marginBottom: '16px', padding: '11px', borderRadius: '14px', cursor: 'pointer',
+                        background: 'rgba(63,100,55,0.06)', border: '1px solid rgba(63,100,55,0.16)',
+                        color: 'var(--color-primary)', fontSize: '0.88rem', fontWeight: 600,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                    }}
+                >
+                    <CalendarClock size={16} /> Reschedule Follow-Up
+                </button>
+            ) : changesUsed >= maxChanges && onContact && (
+                <button
+                    onClick={onContact}
+                    style={{
+                        width: '100%', marginBottom: '16px', padding: '4px', border: 'none', background: 'none', cursor: 'pointer',
+                        fontSize: '0.8rem', color: 'var(--color-secondary)',
+                    }}
+                >
+                    Need Another Date? <span style={{ color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'underline' }}>Talk to Us</span>
+                </button>
+            ))}
 
             {/* Status */}
             {(() => {
@@ -151,7 +197,7 @@ const ConsultationInfo = ({ doctor, complaint, consultDate, followUp, status }) 
                         borderTop: '1px solid rgba(63,100,55,0.10)',
                     }}>
                         <span style={{ fontSize: '0.83rem', color: 'var(--color-secondary)', fontWeight: 500 }}>
-                            Treatment status
+                            Treatment Status
                         </span>
                         <div style={{
                             display: 'inline-flex', alignItems: 'center', gap: '6px',
