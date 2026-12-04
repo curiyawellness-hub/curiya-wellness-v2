@@ -1,28 +1,32 @@
 import React, { useState } from 'react';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../../../services/AuthContext';
+import { OFFLINE_MESSAGE } from '../../../services/patientApi';
+import { openExternal } from '../../../services/links';
 import { buildClinicWhatsAppUrl } from '../../../config/contact';
 import logoData from '../../../assets/curiya_logo_new.png';
 import botanicalBg from '../../../assets/botanical_bg.jpg.jpg';
-import { AlertCircle, MessageCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, MessageCircle, RefreshCw, WifiOff } from 'lucide-react';
 
 const AuthScreen = ({ error: propError }) => {
-    const { login, logout } = useAuth();
+    const { login, logout, retrySession } = useAuth();
     const [localError, setLocalError] = useState(null);
     const displayError = localError || propError;
+    // No internet is not the same as being refused: offer Try Again and keep the sign-in
+    const isOffline = displayError === OFFLINE_MESSAGE;
 
     const handleGoogleSuccess = async (credentialResponse) => {
         setLocalError(null);
         try {
             const user = await login(credentialResponse);
-            if (!user) setLocalError("Your consultation is not active. Please contact clinic.");
+            if (!user) setLocalError("Your Consultation Is Not Active. Please Contact the Clinic.");
         } catch {
-            setLocalError("Unable to sign in. Please try again or contact support.");
+            setLocalError("Unable to Sign In. Please Try Again or Contact Support.");
         }
     };
 
     const handleWhatsAppHelp = () => {
-        window.open(buildClinicWhatsAppUrl('Hi, I am unable to access my account. My consultation status might be inactive.'), '_blank');
+        openExternal(buildClinicWhatsAppUrl('Hi, I am unable to access my account. My consultation status might be inactive.'));
     };
 
     return (
@@ -64,9 +68,8 @@ const AuthScreen = ({ error: propError }) => {
                     style={{
                         height: '140px',
                         objectFit: 'contain',
-                        filter: 'brightness(0) invert(1)',
+                        filter: 'brightness(0) invert(1) drop-shadow(0 4px 20px rgba(0,0,0,0.2))',
                         marginBottom: '16px',
-                        dropShadow: '0 4px 20px rgba(0,0,0,0.2)',
                     }}
                 />
                 <span style={{
@@ -102,22 +105,34 @@ const AuthScreen = ({ error: propError }) => {
                 {displayError ? (
                     <div>
                         <div style={{ display: 'flex', gap: '14px', marginBottom: '20px', alignItems: 'flex-start' }}>
-                            <div style={{ width: '44px', height: '44px', background: 'rgba(220,50,50,0.09)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <AlertCircle size={22} color="#dc2626" />
+                            <div style={{ width: '44px', height: '44px', background: isOffline ? 'rgba(217,119,6,0.10)' : 'rgba(220,50,50,0.09)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                {isOffline ? <WifiOff size={22} color="#b45309" /> : <AlertCircle size={22} color="#dc2626" />}
                             </div>
                             <div>
-                                <h3 style={{ margin: 0, fontSize: '1rem', color: '#991B1B', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>Access Restricted</h3>
-                                <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: '#B91C1C', lineHeight: 1.5 }}>{displayError}</p>
+                                <h3 style={{ margin: 0, fontSize: '1rem', color: isOffline ? '#92400e' : '#991B1B', fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{isOffline ? 'No Connection' : 'Access Restricted'}</h3>
+                                <p style={{ margin: '4px 0 0', fontSize: '0.9rem', color: isOffline ? '#b45309' : '#B91C1C', lineHeight: 1.5 }}>{displayError}</p>
                             </div>
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            {isOffline ? (
+                                <button
+                                    type="button"
+                                    onClick={() => { setLocalError(null); retrySession(); }}
+                                    style={{ width: '100%', padding: '14px', background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(63,100,55,0.28)' }}
+                                >
+                                    <RefreshCw size={15} /> Try Again
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => { logout(); setLocalError(null); }}
+                                    style={{ width: '100%', padding: '14px', background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(63,100,55,0.28)' }}
+                                >
+                                    <RefreshCw size={15} /> Try Another Account
+                                </button>
+                            )}
                             <button
-                                onClick={() => { logout(); setLocalError(null); }}
-                                style={{ width: '100%', padding: '14px', background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 4px 14px rgba(63,100,55,0.28)' }}
-                            >
-                                <RefreshCw size={15} /> Try Another Account
-                            </button>
-                            <button
+                                type="button"
                                 onClick={handleWhatsAppHelp}
                                 style={{ width: '100%', padding: '14px', background: '#fffbf0', color: '#d97706', border: '1.5px solid rgba(217,119,6,0.25)', borderRadius: '50px', fontSize: '0.95rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                             >
@@ -157,7 +172,7 @@ const AuthScreen = ({ error: propError }) => {
                         </p>
                         <GoogleLogin
                             onSuccess={handleGoogleSuccess}
-                            onError={() => setLocalError("Google Sign-In was unsuccessful. Please try again.")}
+                            onError={() => setLocalError("Google Sign-In Was Unsuccessful. Please Try Again.")}
                             theme="filled_blue"
                             shape="pill"
                             size="large"

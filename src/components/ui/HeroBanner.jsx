@@ -41,12 +41,13 @@ const HeroBanner = ({
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     {onBack ? (
                         <button
+                            type="button"
                             onClick={onBack}
                             style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '5px',
                                 background: 'rgba(255,255,255,0.14)',
                                 border: '1px solid rgba(255,255,255,0.28)',
-                                borderRadius: '20px', padding: '6px 13px',
+                                borderRadius: '20px', padding: '6px 14px', minHeight: '36px',
                                 cursor: 'pointer', fontSize: '12px', fontWeight: 600,
                                 color: 'rgba(255,255,255,0.95)',
                                 backdropFilter: 'blur(8px)',

@@ -1,4 +1,5 @@
 import React from 'react';
+import { readRange, describeRange } from '../features/reports/referenceRange';
 
 const getConfig = (status) => {
     const s = (status || '').toLowerCase();
@@ -11,58 +12,22 @@ const getConfig = (status) => {
     return { color: '#6b7280', bg: '#f9fafb', border: 'rgba(0,0,0,0.08)', label: status || '—' };
 };
 
-// Try every common field name for numeric reference bounds
-const extractRange = (raw) => {
-    if (!raw) return { refMin: null, refMax: null, rangeStr: null };
+const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 
-    // Try direct numeric fields first
-    const minVal =
-        raw.reference_min ?? raw.ref_min ?? raw.min ?? raw.lower ?? raw.low ??
-        raw.referenceMin ?? raw.refMin ?? raw.lower_limit ?? raw.lowerLimit ??
-        raw.normal_min ?? raw.normalMin ?? raw.min_value ?? raw.minValue ?? null;
-    const maxVal =
-        raw.reference_max ?? raw.ref_max ?? raw.max ?? raw.upper ?? raw.high ??
-        raw.referenceMax ?? raw.refMax ?? raw.upper_limit ?? raw.upperLimit ??
-        raw.normal_max ?? raw.normalMax ?? raw.max_value ?? raw.maxValue ?? null;
-
-    if (minVal != null && maxVal != null) {
-        const rMin = parseFloat(minVal);
-        const rMax = parseFloat(maxVal);
-        if (!isNaN(rMin) && !isNaN(rMax)) return { refMin: rMin, refMax: rMax, rangeStr: `${rMin} – ${rMax}` };
-    }
-
-    // Try range string fields
-    const rangeStr =
-        raw.range ?? raw.reference_range ?? raw.normal_range ?? raw.ref_range ??
-        raw.reference ?? raw.normal ?? raw.normalRange ?? raw.referenceRange ??
-        raw.standard_range ?? raw.standardRange ?? raw.expected_range ??
-        raw.expected ?? raw.normal_values ?? raw.normalValues ?? null;
-
-    if (rangeStr) {
-        const nums = String(rangeStr).match(/\d+(\.\d+)?/g);
-        if (nums && nums.length >= 2) {
-            return { refMin: parseFloat(nums[0]), refMax: parseFloat(nums[1]), rangeStr: String(rangeStr) };
-        }
-    }
-
-    return { refMin: null, refMax: null, rangeStr: null };
-};
-
-const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, rawMarker }) => {
+// range = { min, max, text } from readRange(). Either bound may be missing:
+// "< 200" has only a max, "> 30" has only a min.
+const MarkerCard = ({ label, value, unit, range, status, rawMarker }) => {
     const cfg = getConfig(status);
     const numValue = parseFloat(value);
+    const hasValue = Number.isFinite(numValue);
 
-    // Try props first, fall back to extracting from rawMarker
-    let refMin = referenceMin != null ? parseFloat(referenceMin) : null;
-    let refMax = referenceMax != null ? parseFloat(referenceMax) : null;
-
-    if ((refMin == null || isNaN(refMin)) || (refMax == null || isNaN(refMax))) {
-        const extracted = extractRange(rawMarker);
-        if (extracted.refMin != null) refMin = extracted.refMin;
-        if (extracted.refMax != null) refMax = extracted.refMax;
-    }
-
-    const hasExactRange = refMin != null && refMax != null && !isNaN(refMin) && !isNaN(refMax);
+    const { min: refMin, max: refMax, text: rangeText } = range || readRange(rawMarker || {});
+    const hasMin = isNum(refMin);
+    const hasMax = isNum(refMax);
+    const hasBothBounds = hasMin && hasMax && refMax > refMin;
+    const onlyMax = hasMax && !hasMin;
+    const onlyMin = hasMin && !hasMax;
+    const hasRange = hasBothBounds || onlyMax || onlyMin;
 
     // Status-based fallback dot position (always show bar)
     const s = (status || '').toLowerCase();
@@ -70,21 +35,32 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
         : s === 'high' || s === 'very high' ? 82
         : 50;
 
-    // Exact range calculations
+    // Where the green "normal" zone sits on the bar, and where the value dot goes
     let greenStart = 33.3, greenWidth = 33.4, dotPos = fallbackDot;
     let trackMin = null, trackMax = null;
 
-    if (hasExactRange) {
+    if (hasBothBounds) {
         const span = refMax - refMin;
         trackMin = Math.max(0, refMin - span * 0.6);
         trackMax = refMax + span * 0.6;
-        const total = trackMax - trackMin;
-        if (total > 0) {
-            greenStart = ((refMin - trackMin) / total) * 100;
-            greenWidth = ((refMax - refMin) / total) * 100;
-            const raw = ((numValue - trackMin) / total) * 100;
-            dotPos = isNaN(numValue) ? fallbackDot : Math.max(3, Math.min(97, raw));
-        }
+    } else if (onlyMax && refMax > 0) {
+        // "Below 200": normal from 0 up to the limit
+        trackMin = 0;
+        trackMax = Math.max(refMax * 1.5, hasValue ? numValue * 1.1 : 0);
+    } else if (onlyMin && refMin > 0) {
+        // "Above 30": normal from the limit upwards
+        trackMin = 0;
+        trackMax = Math.max(refMin * 2, hasValue ? numValue * 1.15 : 0);
+    }
+
+    const total = trackMax !== null ? trackMax - trackMin : 0;
+    const showsNumbers = total > 0;
+    if (showsNumbers) {
+        const lower = onlyMax ? trackMin : refMin;
+        const upper = onlyMin ? trackMax : refMax;
+        greenStart = ((lower - trackMin) / total) * 100;
+        greenWidth = ((upper - lower) / total) * 100;
+        if (hasValue) dotPos = Math.max(3, Math.min(97, ((numValue - trackMin) / total) * 100));
     }
 
     const tagPos = Math.max(8, Math.min(92, dotPos));
@@ -96,6 +72,10 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
     const greenEnd = greenStart + greenWidth;
     const showTrackMin = greenStart >= LABEL_GAP;
     const showTrackMax = 100 - greenEnd >= LABEL_GAP;
+    // One-sided ranges only print the bound that exists
+    const showMinBound = hasBothBounds || onlyMin;
+    const showMaxBound = hasBothBounds || onlyMax;
+    const roundLabel = (n) => Math.round(n * 10) / 10;
     const minLabelPos = greenStart < EDGE ? { left: 0 } : { left: `${greenStart}%`, transform: 'translateX(-50%)' };
     const maxLabelPos = greenEnd > 100 - EDGE ? { right: 0 } : { left: `${greenEnd}%`, transform: 'translateX(-50%)' };
 
@@ -138,9 +118,9 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
 
             {/* Ref range text */}
             <p style={{ fontSize: '10px', color: 'var(--color-secondary)', fontWeight: 500, margin: '0 0 10px' }}>
-                {hasExactRange
-                    ? `Normal Range: ${refMin} – ${refMax}${unit ? ' ' + unit : ''}`
-                    : 'Normal Range: —'}
+                Normal Range: {hasRange
+                    ? describeRange({ min: onlyMax ? null : refMin, max: onlyMin ? null : refMax, text: rangeText }, unit)
+                    : (rangeText || '—')}
             </p>
 
             {/* Range bar — always visible */}
@@ -183,22 +163,26 @@ const MarkerCard = ({ label, value, unit, referenceMin, referenceMax, status, ra
 
                 {/* Labels */}
                 <div style={{ position: 'relative', height: '16px', marginTop: '6px' }}>
-                    {hasExactRange ? (
+                    {showsNumbers ? (
                         <>
                             {showTrackMin && (
                                 <span style={{ position: 'absolute', left: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
-                                    {Math.round(trackMin * 10) / 10}
+                                    {roundLabel(trackMin)}
                                 </span>
                             )}
-                            <span style={{ position: 'absolute', ...minLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
-                                {refMin}
-                            </span>
-                            <span style={{ position: 'absolute', ...maxLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
-                                {refMax}
-                            </span>
+                            {showMinBound && (
+                                <span style={{ position: 'absolute', ...minLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
+                                    {refMin}
+                                </span>
+                            )}
+                            {showMaxBound && (
+                                <span style={{ position: 'absolute', ...maxLabelPos, fontSize: '9px', color: '#16a34a', fontFamily: 'monospace', fontWeight: 700 }}>
+                                    {refMax}
+                                </span>
+                            )}
                             {showTrackMax && (
                                 <span style={{ position: 'absolute', right: 0, fontSize: '9px', color: '#9ca3af', fontFamily: 'monospace', fontWeight: 600 }}>
-                                    {Math.round(trackMax * 10) / 10}
+                                    {roundLabel(trackMax)}
                                 </span>
                             )}
                         </>

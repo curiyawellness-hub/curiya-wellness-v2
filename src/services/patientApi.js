@@ -3,6 +3,14 @@ import { jwtDecode } from 'jwt-decode';
 const N8N_WEBHOOK_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const INTERNAL_AUTH_SECRET = import.meta.env.VITE_AUTHORIZATION_SECRET || '';
 
+// The patient's Google sign-in pass (ID token) travels in this header, so it is not written
+// into web addresses (which end up in server logs).
+const ID_TOKEN_HEADER = 'X-Id-Token';
+// TEMPORARY: the n8n workflows Reports List, Report Results, View & Download Reports,
+// Diet Protocol, View & Download Diet and Yoga still read the pass from the address.
+// Once their updated versions (which read the header) are imported, set this to false.
+const TOKEN_IN_URL = true;
+
 // Every path the app calls is the exact Webhook path of its n8n workflow (checked
 // against the exported workflows). There are no fallback addresses: an unknown
 // path would only ever fail, or reach the wrong workflow.
@@ -86,7 +94,7 @@ export const normalizeIdentity = (identity) => {
 /**
  * Builds the identity parameters (query or body) based on the identity object.
  */
-export const buildIdentityParams = (identity, extras = {}) => {
+export const buildIdentityParams = (identity, extras = {}, includeToken = true) => {
     const params = { ...extras };
 
     if (identity?.patientId) {
@@ -97,8 +105,8 @@ export const buildIdentityParams = (identity, extras = {}) => {
         params.email = identity.email;
     }
 
-    // Add session validation token if provided
-    if (identity?.idToken) {
+    // Session validation token (request bodies only, unless TOKEN_IN_URL is still on)
+    if (includeToken && identity?.idToken) {
         params.idToken = identity.idToken;
     }
 
@@ -149,6 +157,10 @@ export const getInternalAuthHeaders = () => ({
  */
 export const SESSION_EXPIRED_EVENT = 'curiya:session-expired';
 
+// Shown on the sign-in screen when the access check couldn't be reached (no internet);
+// the saved sign-in is kept so "Try Again" can open the app without signing in again
+export const OFFLINE_MESSAGE = "We Couldn't Connect. Please Check Your Internet and Try Again.";
+
 export const notifySessionExpired = () => {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 };
@@ -197,8 +209,9 @@ export const fetchFromWebhook = async (path, options = {}) => {
 
     // Some n8n DELETE workflows read from the query string instead of the body,
     // so we include identity and extras in the URL for GET and DELETE requests.
+    // The sign-in pass goes in the header (DELETE also has it in the body).
     const requestExtras = (normalizedMethod === 'GET' || normalizedMethod === 'DELETE')
-        ? buildIdentityParams(identity, extras)
+        ? buildIdentityParams(identity, extras, normalizedMethod === 'GET' && TOKEN_IN_URL)
         : extras;
 
     const url = buildWebhookUrl(path, requestExtras);
@@ -209,6 +222,7 @@ export const fetchFromWebhook = async (path, options = {}) => {
         cache,
         headers: {
             ...getInternalAuthHeaders(),
+            ...(identity?.idToken && { [ID_TOKEN_HEADER]: identity.idToken }),
             ...headers
         }
     };
@@ -274,9 +288,12 @@ export const fetchPatientFile = async (path, authContext, extras = {}) => {
         throw new Error('Session Expired. Please Sign In Again.');
     }
 
-    const response = await fetch(buildPatientScopedUrl(path, identity, extras), {
+    const response = await fetch(buildWebhookUrl(path, buildIdentityParams(identity, extras, TOKEN_IN_URL)), {
         cache: 'no-store',
-        headers: getInternalAuthHeaders()
+        headers: {
+            ...getInternalAuthHeaders(),
+            ...(identity.idToken && { [ID_TOKEN_HEADER]: identity.idToken })
+        }
     });
 
     if (!response.ok) {

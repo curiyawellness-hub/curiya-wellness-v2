@@ -1,9 +1,11 @@
 import React from 'react';
 
-const Button = ({ children, onClick, variant = 'primary', className = '', style = {} }) => {
+// `disabled` and `type` are passed through to the real <button>, so a disabled
+// button can't be tapped again while something is saving or uploading.
+const Button = ({ children, onClick, variant = 'primary', className = '', style = {}, type = 'button', disabled = false, ...rest }) => {
     const baseStyle = {
         padding: '14px 24px',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
         transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
         display: 'inline-flex',
         alignItems: 'center',
@@ -38,9 +40,12 @@ const Button = ({ children, onClick, variant = 'primary', className = '', style 
 
     return (
         <button
+            type={type}
             onClick={onClick}
-            style={{ ...baseStyle, ...variants[variant], ...style }}
+            disabled={disabled}
+            style={{ ...baseStyle, ...variants[variant], ...(disabled && { opacity: 0.5 }), ...style }}
             className={`btn-${variant} ${className}`}
+            {...rest}
         >
             <span style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 {children}

@@ -2,6 +2,12 @@ import React from 'react';
 import Card from '../../ui/Card';
 import { MapPin, CheckCircle, Edit2, Phone } from 'lucide-react';
 
+// Small round tinted circle behind a contact icon (turmeric for phone, terracotta for location)
+const iconChip = (bg) => ({
+    width: '28px', height: '28px', borderRadius: '50%', background: bg, flexShrink: 0,
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+});
+
 const SavedAddress = ({ data, onEdit }) => {
     return (
         <Card style={{ padding: '20px', background: '#ffffff', border: '1px solid var(--color-border)', boxShadow: 'var(--shadow-card)' }}>
@@ -24,11 +30,11 @@ const SavedAddress = ({ data, onEdit }) => {
                     {data.fullName}
                 </h4>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                    <Phone size={15} color="#3f6437" opacity={0.8} />
+                    <span style={iconChip('rgba(217,119,6,0.12)')}><Phone size={15} color="#d97706" /></span>
                     <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--color-primary-body)' }}>{data.phone}</span>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                    <MapPin size={16} color="#3f6437" opacity={0.8} style={{ minWidth: 16, marginTop: 2 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={iconChip('rgba(184,92,56,0.12)')}><MapPin size={16} color="#b85c38" /></span>
                     <p style={{ fontSize: '0.92rem', fontWeight: 500, color: 'var(--color-primary-body)', lineHeight: 1.5 }}>
                         {data.address}, {data.state} - {data.pincode}
                     </p>

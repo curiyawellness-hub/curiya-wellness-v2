@@ -3,6 +3,7 @@ import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import { XCircle, Clock, MessageCircle, RefreshCw, HelpCircle, Loader2, ReceiptIndianRupee } from 'lucide-react';
 import ContactModal from '../home/ContactModal';
+import { openExternal } from '../../../services/links';
 
 // Flat courier charge, used when n8n doesn't send one
 const COURIER_CHARGE = 100;
@@ -55,12 +56,13 @@ const BillSummary = ({
     const totalText = formatRupees(billing?.total ?? billing?.total_payable);
 
     const handlePaymentClick = () => {
-        if (onPayInitiated) onPayInitiated();
         if (payment?.link) {
-            window.open(payment.link, '_blank');
-        } else if (onPay) {
-            onPay();
+            // Only a real https payment page is opened; only then does the app start watching for the result
+            if (openExternal(payment.link) && onPayInitiated) onPayInitiated();
+            return;
         }
+        if (onPayInitiated) onPayInitiated();
+        if (onPay) onPay();
     };
 
     // Paid, but Cashfree's details aren't saved: the order status card already says it's paid

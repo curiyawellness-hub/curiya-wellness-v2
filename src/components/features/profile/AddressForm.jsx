@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Card from '../../ui/Card';
 import Button from '../../ui/Button';
 import { MapPin, Phone, User, Save, Loader2, Map as MapIcon, Hash } from 'lucide-react';
@@ -13,13 +13,32 @@ import {
     resolvePatientIdentity
 } from '../../../services/patientApi';
 
+// "+91 98765 43210", "098765 43210" and "9876543210" all become "9876543210"
+const normalisePhone = (value) => {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+    else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+    return digits;
+};
+
+// Checks the form before it is sent; returns a message for the first problem, or null
+const findProblem = (data) => {
+    if (!data.fullName || !data.phone || !data.address || !data.state || !data.pincode) {
+        return 'Please Fill In All Fields Before Saving.';
+    }
+    if (data.fullName.replace(/[^\p{L}]/gu, '').length < 2) return 'Please Enter the Full Name of the Person Receiving the Parcel.';
+    if (!/^[6-9]\d{9}$/.test(normalisePhone(data.phone))) return 'Please Enter a Valid 10-Digit Mobile Number.';
+    if (data.address.length < 10) return 'Please Enter Your Full Address (House, Street, Area, City).';
+    if (!/^[1-9]\d{5}$/.test(data.pincode.replace(/\s/g, ''))) return 'Please Enter a Valid 6-Digit Pincode.';
+    return null;
+};
 
 // Soft green fill and a visible border so fields stand out on the white card
 const fieldStyle = {
     width: '100%',
     height: '54px',
     borderRadius: '16px',
-    border: '1px solid rgba(27, 67, 50, 0.14)',
+    border: '1px solid rgba(26,61,24, 0.14)',
     background: 'rgba(63, 100, 55, 0.05)',
     fontSize: '1rem',
     outline: 'none',
@@ -69,9 +88,11 @@ const InputField = ({ label, icon: Icon, ...props }) => (
     </div>
 );
 
-const AddressForm = ({ onSave, initialData = {} }) => {
+const AddressForm = ({ onSave, onCancel = null, initialData = {} }) => {
     const { user, patientData, patientId, refreshData } = useAuth();
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // Blocks a second tap in the moment before the button turns grey
+    const submittingRef = useRef(false);
     const [submitError, setSubmitError] = useState(null);
     const [showSuccess, setShowSuccess] = useState(false);
 
@@ -89,12 +110,23 @@ const AddressForm = ({ onSave, initialData = {} }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        
-        if (!formData.fullName || !formData.phone || !formData.address || !formData.state || !formData.pincode) {
-            setSubmitError("Please fill out all mandatory fields before saving.");
+        if (submittingRef.current) return;
+
+        const cleaned = {
+            fullName: formData.fullName.trim().replace(/\s+/g, ' '),
+            phone: formData.phone.trim(),
+            address: formData.address.trim().replace(/\s+/g, ' '),
+            state: formData.state,
+            pincode: formData.pincode.replace(/\s/g, ''),
+        };
+        const problem = findProblem(cleaned);
+        if (problem) {
+            setSubmitError(problem);
             return;
         }
+        cleaned.phone = normalisePhone(cleaned.phone);
 
+        submittingRef.current = true;
         setIsSubmitting(true);
         setSubmitError(null);
 
@@ -107,11 +139,11 @@ const AddressForm = ({ onSave, initialData = {} }) => {
             const identity = resolvePatientIdentity(patientData, user, { patient_id: patientId });
             const body = buildPatientScopedBody(identity, {
                 idToken: user?.idToken, // For verification
-                delivery_name: formData.fullName,
-                delivery_phone: formData.phone,
-                delivery_address: formData.address,
-                delivery_state: formData.state,
-                delivery_pincode: formData.pincode,
+                delivery_name: cleaned.fullName,
+                delivery_phone: cleaned.phone,
+                delivery_address: cleaned.address,
+                delivery_state: cleaned.state,
+                delivery_pincode: cleaned.pincode,
                 delivery_updated: true
             });
             const response = await fetch(buildPatientScopedUrl('update-delivery', identity), {
@@ -129,7 +161,8 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                     notifySessionExpired();
                     return;
                 }
-                throw new Error(errorData.message || 'Failed to update details. Please try again.');
+                console.error('Delivery update failed:', response.status, errorData);
+                throw new Error('save_failed');
             }
 
             await response.json().catch(() => ({}));
@@ -142,22 +175,27 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                 await refreshData(true);
             }
 
+            setFormData(cleaned);
             setShowSuccess(true);
             setTimeout(() => {
                 setShowSuccess(false);
-                onSave(formData);
+                onSave(cleaned);
             }, 1000);
         } catch (error) {
             console.error('Submission error:', error);
-            setSubmitError(error.message);
+            // Technical details stay in the console; the patient sees a plain message
+            setSubmitError(error instanceof TypeError
+                ? "We Couldn't Connect. Please Check Your Internet and Try Again."
+                : "We Couldn't Save Your Details. Please Try Again.");
         } finally {
+            submittingRef.current = false;
             setIsSubmitting(false);
         }
     };
 
     return (
         <Card title="Delivery Details" className="glass-card" style={{ padding: '24px' }}>
-            <style>{`.profile-field:focus { border-color: #40916C !important; background-color: #ffffff !important; box-shadow: 0 0 0 3px rgba(64, 145, 108, 0.15); }`}</style>
+            <style>{`.profile-field:focus { border-color: #4a7a40 !important; background-color: #ffffff !important; box-shadow: 0 0 0 3px rgba(74,122,64, 0.15); }`}</style>
             <form onSubmit={handleSubmit}>
                 <InputField
                     label="Full Name"
@@ -166,6 +204,7 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                     value={formData.fullName}
                     onChange={handleChange}
                     placeholder="e.g. Riya Sharma"
+                    autoComplete="name"
                     required
                 />
                 <InputField
@@ -176,6 +215,9 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="+91 98765 43210"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={16}
                     required
                 />
                 <InputField
@@ -184,11 +226,13 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                     icon={MapPin}
                     value={formData.address}
                     onChange={handleChange}
-                    placeholder="Flat No, Building, Street"
+                    placeholder="Flat No, Building, Street, Area, City"
+                    autoComplete="street-address"
                     required
                 />
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                {/* Side by side when there's room; stacked on narrow phones so long state names fit */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0 16px' }}>
                     <div style={{ marginBottom: '20px' }}>
                         <label style={{
                             display: 'block',
@@ -215,7 +259,7 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                                 ...fieldStyle,
                                 padding: '14px 36px 14px 44px',
                                 appearance: 'none',
-                                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%232F5E44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'%3E%3C/path%3E%3C/svg%3E")`,
+                                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%233f6437' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'%3E%3C/path%3E%3C/svg%3E")`,
                                 backgroundRepeat: 'no-repeat',
                                 backgroundPosition: 'right 12px center',
                                 backgroundSize: '18px'
@@ -268,15 +312,17 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                         name="pincode"
                         icon={Hash}
                         inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={6}
                         value={formData.pincode}
                         onChange={handleChange}
-                        placeholder="000000"
+                        placeholder="6 Digits"
                         required
                     />
                 </div>
 
                 {submitError && (
-                    <div style={{
+                    <div role="alert" style={{
                         color: '#991B1B',
                         fontSize: '0.875rem',
                         marginBottom: '20px',
@@ -291,8 +337,8 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                 )}
 
                 {showSuccess && (
-                    <div style={{
-                        color: '#065F46',
+                    <div role="status" style={{
+                        color: '#3f6437',
                         fontSize: '0.875rem',
                         marginBottom: '20px',
                         background: 'rgba(16, 185, 129, 0.1)',
@@ -302,7 +348,7 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                         textAlign: 'center',
                         animation: 'fadeIn 0.3s ease'
                     }}>
-                        Details updated successfully!
+                        Details Updated Successfully!
                     </div>
                 )}
 
@@ -317,13 +363,13 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                         fontSize: '15px',
                         fontWeight: 700,
                         borderRadius: '24px',
-                        boxShadow: '0 8px 25px rgba(27, 67, 50, 0.25)'
+                        boxShadow: '0 8px 25px rgba(26,61,24, 0.25)'
                     }}
                 >
                     {isSubmitting ? (
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
                             <Loader2 size={24} className="animate-spin" />
-                            <span>Updating...</span>
+                            <span>Saving…</span>
                         </div>
                     ) : (
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
@@ -332,23 +378,18 @@ const AddressForm = ({ onSave, initialData = {} }) => {
                         </div>
                     )}
                 </Button>
+                {onCancel && (
+                    <Button
+                        variant="secondary"
+                        onClick={onCancel}
+                        disabled={isSubmitting}
+                        style={{ width: '100%', marginTop: '12px', padding: '14px', borderRadius: '24px' }}
+                    >
+                        Cancel
+                    </Button>
+                )}
             </form>
 
-            <style>{`
-                .glass-input:focus {
-                    background: rgba(255, 255, 255, 0.7);
-                    border-color: var(--color-primary);
-                    box-shadow: 0 0 0 4px rgba(45, 79, 68, 0.1);
-                    transform: translateY(-1px);
-                }
-                .animate-spin {
-                    animation: spin 1s linear infinite;
-                }
-                @keyframes spin {
-                    from { transform: rotate(0deg); }
-                    to { transform: rotate(360deg); }
-                }
-            `}</style>
         </Card>
     );
 };

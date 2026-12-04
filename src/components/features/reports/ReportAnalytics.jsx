@@ -1,30 +1,64 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import HeroBanner from '../../ui/HeroBanner';
 import MarkerCard from '../../ui/MarkerCard';
-import { Activity, Clock, Trash2, ChevronRight, FileText, AlertCircle, RefreshCw } from 'lucide-react';
+import { Activity, Trash2, FileText, AlertCircle, RefreshCw, Eye, Download } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
-import { fetchFromWebhook, resolvePatientIdentity } from '../../../services/patientApi';
+import { fetchFromWebhook, fetchPatientFile, resolvePatientIdentity } from '../../../services/patientApi';
+import { readRange } from './referenceRange';
 import GlobalShimmer from '../../ui/GlobalShimmer';
 import '../../ui/shimmer.css';
 
+// Only these file kinds are shown inside the app's own tab. Anything else is saved as a
+// download instead, so an unexpected file (e.g. a web page) can never run inside the app.
+const VIEWABLE_TYPES = {
+    pdf: 'application/pdf',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+};
+
+const pickFileType = (blob, fileName = '') => {
+    const fromServer = (blob?.type || '').split(';')[0].trim().toLowerCase();
+    if (Object.values(VIEWABLE_TYPES).includes(fromServer)) return fromServer;
+    const extension = String(fileName).split('.').pop().toLowerCase();
+    return VIEWABLE_TYPES[extension] || null;
+};
+
 const ReportAnalytics = ({ report, onBack, onDelete }) => {
-    const { user, patientData } = useAuth();
+    const auth = useAuth();
+    const { user, patientData } = auth;
+    // Latest sign-in details, read when a request goes out (a background refresh shouldn't reload this screen)
+    const authRef = useRef(auth);
+    useEffect(() => {
+        authRef.current = auth;
+    });
+    const idToken = user?.idToken;
+    const hasPatient = !!patientData;
+
     const [results, setResults] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [deleteError, setDeleteError] = useState(null);
+    const [fileAction, setFileAction] = useState(null);
+    const [fileError, setFileError] = useState(null);
 
     const reportId = report?.report_id || report?.upload_id;
-    const identity = useMemo(() => resolvePatientIdentity(patientData, user, report), [patientData, user, report]);
+    const uploadId = report?.upload_id;
 
     const fetchResults = useCallback(async (isSilent = false) => {
         if (!reportId) return;
         if (!isSilent) setIsLoading(true);
         try {
+            const { user: currentUser, patientData: currentPatient } = authRef.current;
+            const identity = resolvePatientIdentity(currentPatient, currentUser, report);
             const data = await fetchFromWebhook('patient/report/results', {
                 method: 'GET',
                 extras: { report_id: reportId },
-                identity: { ...identity, idToken: user?.idToken }
+                identity: { ...identity, idToken: currentUser?.idToken }
             });
             let markers = null;
             if (Array.isArray(data)) markers = data;
@@ -41,26 +75,73 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
         } finally {
             if (!isSilent) setIsLoading(false);
         }
-    }, [reportId, identity, user?.idToken]);
+        // hasPatient: load again once the patient record arrives
+    }, [reportId, report, idToken, hasPatient]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
         fetchResults();
-        const interval = setInterval(() => {
-            if (results?.status === 'processing') fetchResults(true);
-        }, 15000);
-        return () => clearInterval(interval);
-    }, [fetchResults, results?.status]);
+    }, [fetchResults]);
 
-    const handleDelete = async () => {
+    const isProcessing = results?.status === 'processing';
+
+    // While the report is still being read, check again every 15 seconds (quietly)
+    useEffect(() => {
+        if (!isProcessing) return undefined;
+        const interval = setInterval(() => fetchResults(true), 15000);
+        return () => clearInterval(interval);
+    }, [isProcessing, fetchResults]);
+
+    const confirmDelete = async () => {
         if (isDeleting) return;
-        if (window.confirm('Delete This Report? This Cannot Be Undone.')) {
-            setIsDeleting(true);
-            try { await onDelete?.(reportId); }
-            catch (err) { alert(err?.message || 'Failed to Delete.'); setIsDeleting(false); }
+        setIsDeleting(true);
+        setDeleteError(null);
+        try {
+            await onDelete?.(reportId);
+        } catch (err) {
+            console.error('Report delete failed:', err);
+            setDeleteError("We Couldn't Delete This Report. Please Try Again.");
+            setIsDeleting(false);
         }
     };
 
-    const isProcessing = results?.status === 'processing';
+    const openOriginalFile = async (type) => {
+        if (!uploadId || fileAction) return;
+        setFileError(null);
+
+        // Open the tab now, while still inside the tap, so phones don't block it as a pop-up
+        const viewer = type === 'view' ? window.open('', '_blank') : null;
+        if (viewer) viewer.opener = null;
+        setFileAction(type);
+
+        try {
+            const blob = await fetchPatientFile('files', authRef.current, { upload_id: uploadId, type });
+            const fileType = pickFileType(blob, report?.file_name);
+            const canShow = type === 'view' && fileType;
+            const url = URL.createObjectURL(new Blob([blob], { type: canShow ? fileType : 'application/octet-stream' }));
+
+            if (viewer && canShow) {
+                viewer.location.href = url;
+            } else {
+                viewer?.close();
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = report?.file_name || 'Lab_Report';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+            setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
+        } catch (err) {
+            console.error('Failed to open the original report file:', err);
+            viewer?.close();
+            if (!/session expired/i.test(err?.message || '')) {
+                setFileError("We Couldn't Open This File. Please Try Again.");
+            }
+        } finally {
+            setFileAction(null);
+        }
+    };
+
     const markers = Array.isArray(results) ? results : [];
     const stats = {
         total: markers.length,
@@ -81,12 +162,18 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
         fetchResults();
     };
 
+    const smallButton = {
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+        minHeight: '36px', borderRadius: '50px', padding: '8px 16px',
+        fontWeight: 700, fontSize: '12px', cursor: 'pointer',
+    };
+
     return (
         <div>
             {/* Hero */}
             <HeroBanner
                 title={report?.title || 'Lab Report'}
-                label="LAB REPORT"
+                label="YOUR RESULTS"
                 onBack={onBack}
                 backText="Back"
                 badge={report?.date || 'View'}
@@ -99,23 +186,59 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                     <div style={{ width: '7px', height: '7px', borderRadius: '50%', background: analysisStatus.color, boxShadow: `0 0 6px ${analysisStatus.color}` }} />
                     <span style={{ fontSize: '12px', fontWeight: 600, color: analysisStatus.color }}>{analysisStatus.label}</span>
                 </div>
-                <button
-                    onClick={handleDelete}
-                    disabled={isDeleting}
-                    style={{
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                        background: 'rgba(239,68,68,0.07)',
-                        border: '1px solid rgba(239,68,68,0.15)',
-                        borderRadius: '50px', padding: '7px 14px',
-                        color: '#dc2626', fontWeight: 600, fontSize: '12px',
-                        cursor: isDeleting ? 'not-allowed' : 'pointer',
-                        opacity: isDeleting ? 0.6 : 1,
-                    }}
-                >
-                    <Trash2 size={13} />
-                    {isDeleting ? 'Deleting…' : 'Delete'}
-                </button>
+                {!confirmingDelete && (
+                    <button
+                        type="button"
+                        onClick={() => { setConfirmingDelete(true); setDeleteError(null); }}
+                        style={{
+                            ...smallButton,
+                            background: 'rgba(239,68,68,0.07)',
+                            border: '1px solid rgba(239,68,68,0.15)',
+                            color: '#dc2626', fontWeight: 600,
+                        }}
+                    >
+                        <Trash2 size={13} />
+                        Delete
+                    </button>
+                )}
             </div>
+
+            {/* Delete confirmation, inside the page (no browser pop-up) */}
+            {confirmingDelete && (
+                <div role="alertdialog" aria-labelledby="delete-report-title" className="animate-slide-up" style={{
+                    background: '#fff', border: '1px solid rgba(239,68,68,0.22)', borderRadius: '18px',
+                    padding: '16px', marginBottom: '20px', boxShadow: 'var(--shadow-card)',
+                }}>
+                    <div id="delete-report-title" style={{ fontWeight: 700, color: '#991b1b', fontSize: '14px', marginBottom: '4px' }}>
+                        Delete This Report?
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--color-secondary)', marginBottom: '14px' }}>
+                        The File and Its Results Will Be Removed. This Cannot Be Undone.
+                    </div>
+                    {deleteError && (
+                        <div style={{ fontSize: '12.5px', color: '#b91c1c', marginBottom: '12px', fontWeight: 600 }}>{deleteError}</div>
+                    )}
+                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <button
+                            type="button"
+                            onClick={() => { setConfirmingDelete(false); setDeleteError(null); }}
+                            disabled={isDeleting}
+                            style={{ ...smallButton, background: '#fff', border: '1.5px solid rgba(63,100,55,0.30)', color: 'var(--color-primary)', opacity: isDeleting ? 0.5 : 1 }}
+                        >
+                            Keep Report
+                        </button>
+                        <button
+                            type="button"
+                            onClick={confirmDelete}
+                            disabled={isDeleting}
+                            style={{ ...smallButton, background: '#dc2626', border: 'none', color: '#fff', opacity: isDeleting ? 0.6 : 1, cursor: isDeleting ? 'not-allowed' : 'pointer' }}
+                        >
+                            <Trash2 size={13} />
+                            {isDeleting ? 'Deleting…' : 'Delete'}
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Stats grid */}
             {!isProcessing && markers.length > 0 && (
@@ -160,6 +283,7 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                     <AlertCircle size={24} color="#d97706" style={{ marginBottom: '10px' }} />
                     <div style={{ fontSize: '13px', color: 'var(--color-secondary)' }}>{error}</div>
                     <button
+                        type="button"
                         onClick={handleRetry}
                         className="btn-primary"
                         style={{ width: 'auto', margin: '16px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
@@ -174,21 +298,6 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                         m.parameter || m.biomarker || m.marker_name ||
                         m.test || m.analyte || m.parameter_name || '—';
 
-                    const rangeStr = String(
-                        m.range || m.reference_range || m.normal_range ||
-                        m.ref_range || m.reference || m.normal || ''
-                    );
-                    const nums = rangeStr.match(/\d+(\.\d+)?/g);
-
-                    const refMin = parseFloat(
-                        nums?.[0] ?? m.reference_min ?? m.ref_min ??
-                        m.min ?? m.lower ?? m.low ?? ''
-                    ) || null;
-                    const refMax = parseFloat(
-                        nums?.[1] ?? m.reference_max ?? m.ref_max ??
-                        m.max ?? m.upper ?? m.high ?? ''
-                    ) || null;
-
                     const value = m.value ?? m.result ?? m.result_value ?? m.observed ?? '';
                     const unit = m.unit ?? m.units ?? m.unit_of_measure ?? '';
                     const status = m.status ?? m.flag ?? m.interpretation ?? '';
@@ -199,10 +308,8 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                             label={label}
                             value={value}
                             unit={unit}
-                            referenceMin={refMin !== null && !isNaN(refMin) ? refMin : null}
-                            referenceMax={refMax !== null && !isNaN(refMax) ? refMax : null}
+                            range={readRange(m)}
                             status={status}
-                            rawMarker={m}
                         />
                     );
                 })
@@ -212,28 +319,46 @@ const ReportAnalytics = ({ report, onBack, onDelete }) => {
                 </div>
             )}
 
-            {/* Original document */}
-            {report?.url && (
+            {/* Original document (fetched privately; there is no public link to the file) */}
+            {uploadId && (
                 <div style={{ marginTop: '24px' }}>
                     <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-secondary)', letterSpacing: '0.12em', marginBottom: '10px', textTransform: 'uppercase' }}>
                         Original Document
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#fff', border: '1px solid var(--color-border)', borderRadius: '18px', padding: '14px 18px', boxShadow: 'var(--shadow-card)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <div style={{ width: '40px', height: '40px', background: 'rgba(63,100,55,0.08)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                <FileText size={20} color="#3f6437" />
+                    <div style={{ background: '#fff', border: '1px solid var(--color-border)', borderRadius: '18px', padding: '14px 16px', boxShadow: 'var(--shadow-card)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                            <div style={{ width: '40px', height: '40px', background: 'rgba(217,119,6,0.10)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <FileText size={20} color="#d97706" />
                             </div>
-                            <div>
-                                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-primary-dark)' }}>View Original File</div>
-                                <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>Open Your Full Report</div>
+                            <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--color-primary-dark)' }}>Your Uploaded File</div>
+                                <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>View or Save the Report You Sent</div>
                             </div>
                         </div>
-                        <button
-                            onClick={() => window.open(report.url, '_blank')}
-                            style={{ background: 'linear-gradient(180deg,#4a7a40,#3f6437)', color: '#fff', border: 'none', padding: '9px 16px', borderRadius: '50px', fontWeight: 700, fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', boxShadow: '0 3px 10px rgba(63,100,55,0.25)' }}
-                        >
-                            Open <ChevronRight size={14} />
-                        </button>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                            <button
+                                type="button"
+                                onClick={() => openOriginalFile('view')}
+                                disabled={!!fileAction}
+                                className="btn-primary"
+                                style={{ padding: '10px 12px', fontSize: '13px', minHeight: '40px' }}
+                            >
+                                {fileAction === 'view' ? <RefreshCw size={14} className="animate-spin" /> : <Eye size={14} />}
+                                {fileAction === 'view' ? 'Opening…' : 'View'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => openOriginalFile('download')}
+                                disabled={!!fileAction}
+                                style={{ ...smallButton, fontSize: '13px', minHeight: '40px', background: '#fff', border: '1.5px solid rgba(63,100,55,0.30)', color: 'var(--color-primary)', opacity: fileAction ? 0.5 : 1, cursor: fileAction ? 'not-allowed' : 'pointer' }}
+                            >
+                                {fileAction === 'download' ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
+                                {fileAction === 'download' ? 'Saving…' : 'Download'}
+                            </button>
+                        </div>
+                        {fileError && (
+                            <div role="alert" style={{ marginTop: '10px', fontSize: '12.5px', color: '#b91c1c', fontWeight: 600 }}>{fileError}</div>
+                        )}
                     </div>
                 </div>
             )}

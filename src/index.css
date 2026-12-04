@@ -1,5 +1,4 @@
 @import url('https://api.fontshare.com/v2/css?f[]=chillax@700,600,500,400&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
 
 :root {
   /* Page & Surface */
@@ -197,6 +196,32 @@ p {
   box-shadow: 0 2px 8px rgba(63, 100, 55, 0.18);
 }
 
+/* A disabled button looks faded and doesn't react to taps */
+.btn-primary:disabled,
+.btn-primary:disabled:hover,
+.btn-primary:disabled:active {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+  background: linear-gradient(180deg, var(--color-btn-top) 0%, var(--color-btn-bottom) 100%);
+}
+
+/* Keyboard users see where they are */
+button:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #d97706;
+  outline-offset: 2px;
+}
+
+/* Spinners used on several screens */
+.animate-spin { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
 /* ── BOTTOM NAV PILL ── */
 .nav-pill {
   background: var(--color-header);
@@ -240,3 +265,15 @@ p {
 }
 
 ::-webkit-scrollbar { width: 0px; }
+
+/* Soft blink for "live" dots */
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.4; transform: scale(1.25); }
+}
+
+/* Fade-in used for small messages */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}

@@ -1,13 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { fetchFromWebhook } from './patientApi';
 
 const AudioContext = createContext();
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook belongs with its provider
 export const useAudio = () => useContext(AudioContext);
 
 export const AudioProvider = ({ children }) => {
     const { user } = useAuth();
+    const email = user?.email;
+    const idToken = user?.idToken;
     const [playlist, setPlaylist] = useState([]);
     const [currentTrack, setCurrentTrack] = useState(null);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -16,17 +19,45 @@ export const AudioProvider = ({ children }) => {
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
 
-    const audioRef = useRef(new Audio());
+    const audioRef = useRef(null);
+    if (audioRef.current === null && typeof Audio !== 'undefined') {
+        audioRef.current = new Audio();
+    }
 
-    const fetchPlaylist = async (isSilent = false) => {
+    // A different person (or nobody, after logging out) must not see or hear the last person's session
+    const [sessionOwner, setSessionOwner] = useState(email ?? null);
+    if (sessionOwner !== (email ?? null)) {
+        setSessionOwner(email ?? null);
+        setPlaylist([]);
+        setCurrentTrack(null);
+        setIsPlaying(false);
+        setCurrentTime(0);
+        setDuration(0);
+        setAudioError(null);
+        setIsLoading(true);
+    }
+
+    // Stop the sound itself when the person logs out or changes
+    useEffect(() => {
+        const audio = audioRef.current;
+        return () => {
+            if (!audio) return;
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        };
+    }, [email]);
+
+    const fetchPlaylist = useCallback(async (isSilent = false) => {
+        if (!idToken) return;
         if (!isSilent) setIsLoading(true);
         setAudioError(null);
         try {
             const data = await fetchFromWebhook('audio/sessions', {
                 method: 'GET',
-                identity: { email: user?.email, idToken: user?.idToken },
+                identity: { email, idToken },
                 headers: {
-                    'Authorization': `Bearer ${user?.idToken}`
+                    'Authorization': `Bearer ${idToken}`
                 }
             });
 
@@ -47,20 +78,19 @@ export const AudioProvider = ({ children }) => {
             }
         } catch (err) {
             console.error('Audio sessions fetch failed:', err);
-            setAudioError('Unable to load audio sessions. Please try again.');
+            setAudioError('Unable to Load Audio Sessions. Please Try Again.');
         } finally {
             if (!isSilent) setIsLoading(false);
         }
-    };
+    }, [email, idToken]);
 
     useEffect(() => {
-        if (user?.idToken) {
-            fetchPlaylist();
-        }
-    }, [user?.idToken]);
+        if (idToken) fetchPlaylist();
+    }, [fetchPlaylist, idToken]);
 
     useEffect(() => {
         const audio = audioRef.current;
+        if (!audio) return undefined;
 
         const updateTime = () => setCurrentTime(audio.currentTime);
         const updateDuration = () => setDuration(audio.duration);
@@ -68,17 +98,39 @@ export const AudioProvider = ({ children }) => {
             setIsPlaying(false);
             setCurrentTime(0);
         };
+        // A track that can't be loaded shows as stopped instead of "playing" in silence
+        const handleError = () => {
+            if (!audio.getAttribute('src')) return; // cleared on purpose at logout
+            setIsPlaying(false);
+        };
+        // Keep the play/pause button in step with what the speaker is really doing
+        const handlePause = () => setIsPlaying(false);
+        const handlePlay = () => setIsPlaying(true);
 
         audio.addEventListener('timeupdate', updateTime);
         audio.addEventListener('loadedmetadata', updateDuration);
         audio.addEventListener('ended', handleEnd);
+        audio.addEventListener('error', handleError);
+        audio.addEventListener('pause', handlePause);
+        audio.addEventListener('play', handlePlay);
 
         return () => {
             audio.removeEventListener('timeupdate', updateTime);
             audio.removeEventListener('loadedmetadata', updateDuration);
             audio.removeEventListener('ended', handleEnd);
+            audio.removeEventListener('error', handleError);
+            audio.removeEventListener('pause', handlePause);
+            audio.removeEventListener('play', handlePlay);
         };
     }, []);
+
+    const startPlayback = () => {
+        audioRef.current.play().catch(err => {
+            console.error('Playback failed:', err);
+            setIsPlaying(false);
+        });
+        setIsPlaying(true);
+    };
 
     const playTrack = (track) => {
         const trackSrc = track.src || track.url;
@@ -90,8 +142,7 @@ export const AudioProvider = ({ children }) => {
                 audioRef.current.pause();
                 setIsPlaying(false);
             } else {
-                audioRef.current.play();
-                setIsPlaying(true);
+                startPlayback();
             }
             return;
         }
@@ -102,22 +153,18 @@ export const AudioProvider = ({ children }) => {
         }
 
         audioRef.current.src = trackSrc;
-        audioRef.current.play().catch(err => {
-            console.error('Playback failed:', err);
-            setIsPlaying(false);
-        });
         setCurrentTrack(track);
-        setIsPlaying(true);
+        startPlayback();
     };
 
     const togglePlay = () => {
         if (!currentTrack) return;
         if (isPlaying) {
             audioRef.current.pause();
+            setIsPlaying(false);
         } else {
-            audioRef.current.play();
+            startPlayback();
         }
-        setIsPlaying(!isPlaying);
     };
 
     const seek = (time) => {

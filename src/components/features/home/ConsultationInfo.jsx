@@ -60,19 +60,30 @@ const mapStatus = (statusValue) => {
     return STATUS_MAP[statusValue.trim()] || { label: statusValue.trim(), color: '#6b7280', bg: 'rgba(107,114,128,0.08)', border: 'rgba(107,114,128,0.18)' };
 };
 
+// Earthy icon colours: olive (brand), terracotta, turmeric, and solid olive for the key date
+const TONES = {
+    olive:      { color: '#3f6437', bg: 'rgba(63,100,55,0.10)', border: '1px solid rgba(63,100,55,0.15)' },
+    terracotta: { color: '#b85c38', bg: 'rgba(184,92,56,0.10)', border: '1px solid rgba(184,92,56,0.22)' },
+    turmeric:   { color: '#d97706', bg: 'rgba(217,119,6,0.10)', border: '1px solid rgba(217,119,6,0.22)' },
+    solid:      { color: '#ffffff', bg: 'linear-gradient(135deg, var(--color-btn-top), var(--color-btn-bottom))', border: 'none', shadow: '0 3px 8px rgba(63,100,55,0.25)' },
+};
+
 // eslint-disable-next-line no-unused-vars -- Icon is used as <Icon />; the linter doesn't see JSX use
-const InfoRow = ({ icon: Icon, label, value, highlight = false, isSmall = false }) => (
+const InfoRow = ({ icon: Icon, label, value, highlight = false, isSmall = false, tone = 'olive' }) => {
+    const t = TONES[tone] || TONES.olive;
+    return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
         <div style={{
             width: isSmall ? '32px' : '40px',
             height: isSmall ? '32px' : '40px',
             borderRadius: '50%',
-            background: 'rgba(63, 100, 55, 0.10)',
-            border: '1px solid rgba(63, 100, 55, 0.15)',
+            background: t.bg,
+            border: t.border,
+            boxShadow: t.shadow || 'none',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             flexShrink: 0, marginTop: '2px'
         }}>
-            <Icon size={isSmall ? 16 : 20} strokeWidth={1.5} color="#3f6437" />
+            <Icon size={isSmall ? 16 : 20} strokeWidth={1.5} color={t.color} />
         </div>
 
         <div style={{ flex: 1 }}>
@@ -98,7 +109,8 @@ const InfoRow = ({ icon: Icon, label, value, highlight = false, isSmall = false 
             </p>
         </div>
     </div>
-);
+    );
+};
 
 const ConsultationInfo = ({
     doctor, complaint, consultDate, followUp, status,
@@ -120,8 +132,10 @@ const ConsultationInfo = ({
         >
             <h3 style={{
                 fontSize: '1.1rem', color: 'var(--color-primary-dark)',
-                marginBottom: '16px', fontWeight: 600
+                marginBottom: '16px', fontWeight: 600,
+                display: 'flex', alignItems: 'center', gap: '8px'
             }}>
+                <span style={{ width: '4px', height: '18px', borderRadius: '4px', background: 'linear-gradient(180deg, #e8a23a, #d97706)', flexShrink: 0 }} />
                 Your Care Summary
             </h3>
 
@@ -130,19 +144,20 @@ const ConsultationInfo = ({
             </div>
 
             <div style={{ marginBottom: '16px' }}>
-                <InfoRow icon={Activity} label="Primary Concern" value={complaint} />
+                <InfoRow icon={Activity} label="Primary Concern" value={complaint} tone="terracotta" />
             </div>
 
-            {/* Dates — light tinted inner panel */}
+            {/* Dates — warm sand inner panel */}
             <div style={{
-                display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px',
+                // Side by side when there's room; stacked on very narrow phones
+                display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '12px',
                 marginBottom: '16px',
-                background: 'rgba(63,100,55,0.04)',
+                background: '#fbf7ef',
                 borderRadius: '14px', padding: '12px',
-                border: '1px solid rgba(63,100,55,0.08)',
+                border: '1px solid rgba(217,119,6,0.14)',
             }}>
-                <InfoRow icon={Calendar} label="Consultation Date" value={formatDate(consultDate)} isSmall />
-                <InfoRow icon={Calendar} label="Next Follow-Up" value={formatDate(followUp)} isSmall />
+                <InfoRow icon={Calendar} label="Consultation Date" value={formatDate(consultDate)} isSmall tone="turmeric" />
+                <InfoRow icon={Calendar} label="Next Follow‑Up" value={formatDate(followUp)} isSmall tone="solid" />
             </div>
 
             {/* Who last changed the follow-up date, and the chosen time of day */}
@@ -151,7 +166,7 @@ const ConsultationInfo = ({
                     display: 'flex', alignItems: 'center', gap: '8px', margin: '-6px 0 16px',
                     fontSize: '0.78rem', color: 'var(--color-secondary)',
                 }}>
-                    <Clock size={14} color="#3f6437" style={{ flexShrink: 0 }} />
+                    <Clock size={14} color="#d97706" style={{ flexShrink: 0 }} />
                     <span>
                         {[
                             followUpSlot && `${followUpSlot} Call`,
@@ -164,9 +179,10 @@ const ConsultationInfo = ({
 
             {hasFollowUp && (canReschedule ? (
                 <button
+                    type="button"
                     onClick={onReschedule}
                     style={{
-                        width: '100%', marginBottom: '16px', padding: '11px', borderRadius: '14px', cursor: 'pointer',
+                        width: '100%', marginBottom: '16px', padding: '11px', minHeight: '44px', borderRadius: '14px', cursor: 'pointer',
                         background: 'rgba(63,100,55,0.06)', border: '1px solid rgba(63,100,55,0.16)',
                         color: 'var(--color-primary)', fontSize: '0.88rem', fontWeight: 600,
                         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
@@ -176,9 +192,10 @@ const ConsultationInfo = ({
                 </button>
             ) : changesUsed >= maxChanges && onContact && (
                 <button
+                    type="button"
                     onClick={onContact}
                     style={{
-                        width: '100%', marginBottom: '16px', padding: '4px', border: 'none', background: 'none', cursor: 'pointer',
+                        width: '100%', marginBottom: '16px', padding: '10px 4px', minHeight: '40px', border: 'none', background: 'none', cursor: 'pointer',
                         fontSize: '0.8rem', color: 'var(--color-secondary)',
                     }}
                 >

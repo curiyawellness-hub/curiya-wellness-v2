@@ -1,16 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 
+// Earthy track art: [deep, mid, light, line colour]
 const PALETTES = [
-    ['#1b4332', '#2d6a4f', '#40916c', '#74c69d'],
-    ['#0a3d62', '#1a6fa8', '#38ada9', '#78e08f'],
-    ['#1e3a5f', '#2c698d', '#72b4b4', '#a8d8a8'],
-    ['#2c2f70', '#3b4fa8', '#7090d8', '#95d5b2'],
-    ['#1b4332', '#52b788', '#b7e4c7', '#d8f3dc'],
-    ['#0d3349', '#1a5276', '#2e86c1', '#74c69d'],
-    ['#1a3a1a', '#2d5a27', '#52b788', '#95d5b2'],
-    ['#2d2520', '#6b4226', '#c97c3a', '#74c69d'],
-    ['#1b3a4b', '#2196a8', '#52b788', '#d8f3dc'],
-    ['#0e2738', '#1b6b8a', '#52b788', '#b7e4c7'],
+    ['#1a3d18', '#3f6437', '#5a8a50', '#c9dec2'], // forest olive
+    ['#5c3a0e', '#b45309', '#d97706', '#f5d49a'], // turmeric dusk
+    ['#4a2216', '#8f4029', '#b85c38', '#efc4ab'], // terracotta sunset
+    ['#2a1f2d', '#5b4256', '#7c5a73', '#d9c2d1'], // plum night
+    ['#3d2e0a', '#7a5a10', '#a16207', '#ecd391'], // ochre field
+    ['#2d4a2a', '#4a7a40', '#7fa673', '#e4efdf'], // sage mist
 ];
 
 const drawCardArt = (canvas, palette, seed) => {
@@ -97,6 +94,11 @@ const TrackCard = ({ track, index, isActive, isPlaying, onClick }) => {
     return (
         <div
             onClick={onClick}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}
+            role="button"
+            tabIndex={0}
+            aria-label={`${isPlaying ? 'Playing' : 'Play'}: ${track?.title || `Track ${index + 1}`}`}
+            aria-pressed={isActive}
             style={{
                 flexShrink: 0,
                 width: '88px',

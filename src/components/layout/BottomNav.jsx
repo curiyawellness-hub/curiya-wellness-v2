@@ -43,7 +43,9 @@ const BottomNav = ({ activeTab, onTabChange, flags = {} }) => {
         <nav style={containerStyle} className="nav-pill">
             <button
                 style={btnStyle(activeTab === 'home')}
+                type="button"
                 onClick={() => onTabChange('home')}
+                aria-current={activeTab === 'home' ? 'page' : undefined}
                 aria-label="Home"
             >
                 <div style={bubbleStyle(activeTab === 'home')}>
@@ -58,7 +60,9 @@ const BottomNav = ({ activeTab, onTabChange, flags = {} }) => {
             {flags?.protocol_enabled !== false && (
                 <button
                     style={btnStyle(activeTab === 'protocol')}
-                    onClick={() => onTabChange('protocol')}
+                    type="button"
+                onClick={() => onTabChange('protocol')}
+                aria-current={activeTab === 'protocol' ? 'page' : undefined}
                     aria-label="Protocol"
                 >
                     <div style={bubbleStyle(activeTab === 'protocol')}>
@@ -73,7 +77,9 @@ const BottomNav = ({ activeTab, onTabChange, flags = {} }) => {
 
             <button
                 style={btnStyle(activeTab === 'profile')}
+                type="button"
                 onClick={() => onTabChange('profile')}
+                aria-current={activeTab === 'profile' ? 'page' : undefined}
                 aria-label="Profile"
             >
                 <div style={bubbleStyle(activeTab === 'profile')}>

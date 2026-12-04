@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { MessageSquare, MessageCircle, Pill, Utensils, Truck, HelpCircle, ArrowLeft, CheckCircle, X, ChevronRight } from 'lucide-react';
 import { buildClinicWhatsAppUrl } from '../../../config/contact';
+import { openExternal } from '../../../services/links';
+import { useSheet } from '../../../services/backButton';
 
+// Earthy tile colours, matching the rest of the app (turmeric, olive, terracotta, ochre)
 const CATEGORIES = [
-    { id: 'medical',  label: 'Medical / Consultation', icon: MessageSquare, color: '#e8f5e9' },
-    { id: 'medicine', label: 'Herbals & Supplements',  icon: Pill,          color: '#e8f5e9' },
-    { id: 'diet',     label: 'Diet Related',           icon: Utensils,      color: '#fbe9e7' },
-    { id: 'delivery', label: 'Delivery / Tracking',    icon: Truck,         color: '#e8f5e9' },
-    { id: 'other',    label: 'Other',                  icon: HelpCircle,    color: '#f3f4f6' },
+    { id: 'medical',  label: 'Medical / Consultation', icon: MessageSquare, color: 'rgba(217,119,6,0.12)',  iconColor: '#b45309' },
+    { id: 'medicine', label: 'Herbs & Supplements',    icon: Pill,          color: 'rgba(63,100,55,0.12)',  iconColor: '#3f6437' },
+    { id: 'diet',     label: 'Diet Related',           icon: Utensils,      color: 'rgba(184,92,56,0.12)',  iconColor: '#b85c38' },
+    { id: 'delivery', label: 'Delivery / Tracking',    icon: Truck,         color: 'rgba(161,98,7,0.12)',   iconColor: '#a16207' },
+    { id: 'other',    label: 'Other',                  icon: HelpCircle,    color: '#f3f4f6',               iconColor: '#57534e' },
 ];
 
 
@@ -50,11 +53,14 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
 
         // Open WhatsApp synchronously inside the tap — browsers block pop-ups opened after an await.
         // Queries go straight to WhatsApp; there is no n8n/Notion log yet.
-        window.open(url, '_blank');
+        openExternal(url);
 
         setWhatsappUrl(url);
         setSent(true);
     };
+
+    // Phone Back button and Escape close the sheet; the page behind doesn't scroll
+    useSheet(isOpen, reset);
 
     if (!isOpen) return null;
 
@@ -73,6 +79,9 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
         >
             <div
                 onClick={e => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="contact-sheet-title"
                 style={{
                     background: '#ffffff',
                     borderRadius: '28px 28px 0 0',
@@ -97,9 +106,11 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                         {step === 2 && !sent && (
                             <button
+                                type="button"
                                 onClick={() => setStep(1)}
+                                aria-label="Back to Topics"
                                 style={{
-                                    width: '32px', height: '32px', borderRadius: '50%',
+                                    width: '36px', height: '36px', borderRadius: '50%',
                                     background: 'rgba(63,100,55,0.08)',
                                     border: 'none', cursor: 'pointer',
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -109,7 +120,7 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                                 <ArrowLeft size={16} color="#3f6437" />
                             </button>
                         )}
-                        <h2 style={{
+                        <h2 id="contact-sheet-title" style={{
                             fontFamily: 'var(--font-heading)',
                             fontSize: '1.25rem', fontWeight: 700,
                             color: 'var(--color-primary-dark)', margin: 0,
@@ -118,9 +129,11 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                         </h2>
                     </div>
                     <button
+                        type="button"
                         onClick={reset}
+                        aria-label="Close"
                         style={{
-                            width: '34px', height: '34px', borderRadius: '50%',
+                            width: '36px', height: '36px', borderRadius: '50%',
                             background: 'rgba(63,100,55,0.08)',
                             border: 'none', cursor: 'pointer',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -199,7 +212,7 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             flexShrink: 0,
                                         }}>
-                                            <cat.icon size={20} color="#3f6437" strokeWidth={1.6} />
+                                            <cat.icon size={20} color={cat.iconColor} strokeWidth={1.8} />
                                         </div>
                                         <span style={{ fontSize: '0.97rem', fontWeight: 600, color: 'var(--color-primary-dark)' }}>
                                             {cat.label}
@@ -219,12 +232,13 @@ const ContactModal = ({ isOpen, onClose, initialCategory }) => {
                                 borderRadius: '50px', padding: '6px 14px',
                                 marginBottom: '16px',
                             }}>
-                                {category && <category.icon size={14} color="#3f6437" />}
+                                {category && <category.icon size={14} color={category.iconColor || '#3f6437'} />}
                                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#3f6437' }}>{category?.label}</span>
                             </div>
 
                             <textarea
-                                placeholder={`Describe your ${category?.label?.toLowerCase() || 'query'} here...`}
+                                placeholder="Type Your Message Here..."
+                                aria-label="Your Message"
                                 value={message}
                                 onChange={e => setMessage(e.target.value)}
                                 maxLength={1000}

@@ -7,6 +7,7 @@ import Home from './pages/Home';
 import Protocol from './pages/Protocol';
 import Profile from './pages/Profile';
 import AuthScreen from './components/features/auth/AuthScreen';
+import { useBackButton } from './services/backButton';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -17,6 +18,8 @@ const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 function AppContent() {
   const { isAuthenticated, loading, accessError } = useAuth();
   const [activeTab, setActiveTab] = useState('home');
+  // On Protocol or Profile, the phone's Back button returns to Home instead of closing the app
+  useBackButton(isAuthenticated && activeTab !== 'home', () => setActiveTab('home'));
 
   // 1. Loading State
   if (loading) {

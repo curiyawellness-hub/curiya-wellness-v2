@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Card from '../../ui/Card';
 import { Upload, CheckCircle, AlertCircle } from 'lucide-react';
 import Button from '../../ui/Button';
@@ -15,6 +15,13 @@ const ReportUpload = ({ onBack, onSuccess }) => {
     const [progress, setProgress] = useState(0);
     const [complete, setComplete] = useState(false);
     const [error, setError] = useState(null);
+    const fileInputRef = useRef(null);
+    // Blocks a second tap in the moment before the button turns grey
+    const uploadingRef = useRef(false);
+
+    const openFilePicker = () => {
+        if (!uploadingRef.current) fileInputRef.current?.click();
+    };
 
     const handleFileChange = (event) => {
         const selected = event.target.files[0];
@@ -38,8 +45,9 @@ const ReportUpload = ({ onBack, onSuccess }) => {
     };
 
     const handleUpload = async () => {
-        if (!file || !user?.idToken) return;
+        if (!file || !user?.idToken || uploadingRef.current) return;
 
+        uploadingRef.current = true;
         setUploading(true);
         setError(null);
         setProgress(0);
@@ -73,6 +81,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                 if (xhr.status === 200 || xhr.status === 201) {
                     setComplete(true);
                     setUploading(false);
+                    uploadingRef.current = false;
 
                     const newReport = {
                         id: Date.now().toString(),
@@ -89,6 +98,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                 }
 
                 setUploading(false);
+                uploadingRef.current = false;
                 if (xhr.status === 401 || xhr.status === 403) {
                     // Signs the patient out with the usual "session expired" message
                     notifySessionExpired();
@@ -102,6 +112,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
 
             xhr.onerror = () => {
                 setUploading(false);
+                uploadingRef.current = false;
                 setError('Connection Error. Please Check Your Internet.');
                 console.error('Upload network error');
             };
@@ -111,6 +122,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
             xhr.send(formData);
         } catch (uploadError) {
             setUploading(false);
+            uploadingRef.current = false;
             setError("We Couldn't Upload Your Report. Please Try Again.");
             console.error('Upload preparation error:', uploadError);
         }
@@ -122,19 +134,24 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                 {!complete ? (
                     <>
                         <div
+                            role="button"
+                            tabIndex={0}
+                            aria-label={file ? `Chosen File: ${file.name}. Tap to Choose a Different File` : 'Choose a File to Upload'}
                             style={{
-                                border: error ? '2px dashed #EF4444' : '2px dashed rgba(45, 94, 68, 0.2)',
+                                border: error ? '2px dashed #EF4444' : '2px dashed rgba(63, 100, 55, 0.28)',
                                 borderRadius: '16px',
                                 padding: '40px 20px',
                                 textAlign: 'center',
-                                background: error ? '#FEF2F2' : 'rgba(45, 94, 68, 0.05)',
-                                cursor: 'pointer',
+                                background: error ? '#FEF2F2' : 'rgba(63, 100, 55, 0.05)',
+                                cursor: uploading ? 'not-allowed' : 'pointer',
                                 position: 'relative',
                                 transition: 'all 0.2s'
                             }}
-                            onClick={() => document.getElementById('file-upload').click()}
+                            onClick={openFilePicker}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFilePicker(); } }}
                         >
                             <input
+                                ref={fileInputRef}
                                 id="file-upload"
                                 type="file"
                                 hidden
@@ -143,11 +160,11 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                                 disabled={uploading}
                             />
                             <div className="glass-bubble" style={{ width: '56px', height: '56px', margin: '0 auto 16px', background: 'white' }}>
-                                <Upload size={24} color="#2D5E44" />
+                                <Upload size={24} color="#3f6437" />
                             </div>
                             {file ? (
                                 <div>
-                                    <p style={{ fontWeight: 600, color: 'var(--color-primary-dark)' }}>{file.name}</p>
+                                    <p style={{ fontWeight: 600, color: 'var(--color-primary-dark)', overflowWrap: 'anywhere' }}>{file.name}</p>
                                     <p style={{ fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
                                         {(file.size / 1024 / 1024).toFixed(2)} MB
                                     </p>
@@ -165,7 +182,7 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                         </div>
 
                         {error && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#EF4444', fontSize: '0.9rem', padding: '0 4px' }}>
+                            <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#dc2626', fontSize: '0.9rem', padding: '0 4px' }}>
                                 <AlertCircle size={16} />
                                 {error}
                             </div>
@@ -174,18 +191,18 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                         {uploading && (
                             <div style={{ marginTop: '8px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.85rem', color: 'var(--color-secondary)' }}>
-                                    <span>Uploading Secure File...</span>
+                                    <span>Uploading Your File Securely…</span>
                                     <span>{Math.round(progress)}%</span>
                                 </div>
                                 <div style={{ height: '6px', background: '#E5E7EB', borderRadius: '3px', overflow: 'hidden' }}>
-                                    <div style={{ width: `${progress}%`, height: '100%', background: '#2D5E44', transition: 'width 0.1s linear' }} />
+                                    <div style={{ width: `${progress}%`, height: '100%', background: '#3f6437', transition: 'width 0.1s linear' }} />
                                 </div>
                             </div>
                         )}
 
                         <div style={{ display: 'flex', gap: '12px' }}>
                             <Button
-                                variant="danger"
+                                variant="secondary"
                                 style={{ flex: 1 }}
                                 onClick={onBack}
                                 disabled={uploading}
@@ -198,13 +215,13 @@ const ReportUpload = ({ onBack, onSuccess }) => {
                                 onClick={handleUpload}
                                 disabled={!file || uploading}
                             >
-                                {uploading ? 'Processing...' : 'Upload'}
+                                {uploading ? 'Uploading…' : 'Upload'}
                             </Button>
                         </div>
                     </>
                 ) : (
                     <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                        <div style={{ color: '#2E7D32', marginBottom: '16px' }}>
+                        <div style={{ color: '#16a34a', marginBottom: '16px' }}>
                             <CheckCircle size={48} style={{ margin: '0 auto' }} />
                         </div>
                         <h2 style={{ fontSize: '1.25rem', color: 'var(--color-primary-dark)', marginBottom: '8px' }}>

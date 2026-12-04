@@ -1,5 +1,4 @@
 import React from 'react';
-// Removed Card import
 import { Pill, Clock, Activity } from 'lucide-react';
 
 const MedicineCard = ({ med, idx }) => (
@@ -38,7 +37,7 @@ const MedicineCard = ({ med, idx }) => (
             }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
             <Pill size={20} color="var(--color-primary)" />
-            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: 600, color: '#1B4332', margin: 0 }}>{med.name}</h3>
+            <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: 600, color: '#1a3d18', margin: 0 }}>{med.name}</h3>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '8px' }}>
@@ -62,7 +61,7 @@ const MedicineCard = ({ med, idx }) => (
     </div>
 );
 
-const MedicineList = ({ medicines, isVisible, isPaid }) => {
+const MedicineList = ({ medicines }) => {
     return (
         <div style={{ marginBottom: '24px' }}>
             <div style={{
@@ -87,21 +86,9 @@ const MedicineList = ({ medicines, isVisible, isPaid }) => {
                     pointerEvents: 'none'
                 }} />
                 <div style={{ position: 'relative', zIndex: 2 }}>
-                    {!isPaid && (
-                        <div style={{
-                            fontFamily: 'var(--font-body)',
-                            padding: '0 4px 6px',
-                            fontSize: '10px',
-                            fontWeight: 600,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.14em',
-                            color: '#52B788'
-                        }}>
-                            SUPPLEMENTS & HERBALS
-                        </div>
-                    )}
+                    {/* The page already labels this section "Your Supplements" */}
                     {medicines.map((med, idx) => (
-                        <MedicineCard key={med.id} med={med} idx={idx} isVisible={isVisible} />
+                        <MedicineCard key={med.id || `${med.name || 'item'}-${idx}`} med={med} idx={idx} />
                     ))}
                 </div>
             </div>

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { X, CheckCircle, Sun, Sunset, Moon, Loader2 } from 'lucide-react';
 import { useAuth } from '../../../services/AuthContext';
 import { fetchFromPatientWebhook } from '../../../services/patientApi';
+import { useSheet } from '../../../services/backButton';
 import { localDayKey, addDays, daysBetween, niceDay } from './followUpDates';
 
 const SLOTS = [
@@ -45,8 +46,6 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
     const [error, setError] = useState('');
     const [sent, setSent] = useState(false);
 
-    if (!isOpen) return null;
-
     const close = () => {
         if (sending) return;
         setDate(null);
@@ -55,6 +54,10 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
         setSent(false);
         onClose();
     };
+    // Phone Back button and Escape close the sheet; the page behind doesn't scroll
+    useSheet(isOpen, close);
+
+    if (!isOpen) return null;
 
     const unchanged = date === currentDate && slot === currentSlot;
 
@@ -93,6 +96,9 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
         >
             <div
                 onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="reschedule-title"
                 style={{
                     background: '#ffffff', borderRadius: '28px 28px 0 0', width: '100%', maxWidth: '480px',
                     maxHeight: '88vh', overflowY: 'auto', animation: 'rescheduleSheetUp 0.3s cubic-bezier(0.23,1,0.32,1)',
@@ -108,14 +114,14 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                     padding: '16px 24px 12px', borderBottom: '1px solid rgba(63,100,55,0.08)',
                 }}>
-                    <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-primary-dark)', margin: 0 }}>
+                    <h2 id="reschedule-title" style={{ fontFamily: 'var(--font-heading)', fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-primary-dark)', margin: 0 }}>
                         {sent ? 'Follow-Up Rescheduled' : 'Reschedule Follow-Up'}
                     </h2>
                     <button
                         onClick={close}
                         aria-label="Close"
                         style={{
-                            width: '34px', height: '34px', borderRadius: '50%', background: 'rgba(63,100,55,0.08)',
+                            width: '36px', height: '36px', borderRadius: '50%', background: 'rgba(63,100,55,0.08)',
                             border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
                         }}
                     >
@@ -144,7 +150,7 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                         </div>
                     ) : (
                         <>
-                            <p style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#52B788', margin: '0 0 10px' }}>
+                            <p style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#5a8a50', margin: '0 0 10px' }}>
                                 Preferred Date
                             </p>
                             <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '20px' }}>
@@ -157,7 +163,7 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                                             onClick={() => setDate(d.key)}
                                             style={{
                                                 flex: '0 0 auto', width: '58px', padding: '10px 0', borderRadius: '16px', cursor: 'pointer',
-                                                border: active ? '1.5px solid var(--color-btn-bottom)' : '1px solid rgba(27,67,50,0.14)',
+                                                border: active ? '1.5px solid var(--color-btn-bottom)' : '1px solid rgba(26,61,24,0.14)',
                                                 background: active ? 'linear-gradient(180deg, var(--color-btn-top) 0%, var(--color-btn-bottom) 100%)' : 'rgba(63,100,55,0.04)',
                                                 color: active ? '#ffffff' : 'var(--color-primary-dark)',
                                                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px',
@@ -174,9 +180,10 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                                 <p style={{ fontSize: '0.8rem', color: 'var(--color-secondary)', margin: '-10px 0 20px' }}>
                                     Need a Date After {niceDay(lastDate)}?{' '}
                                     <button
+                                        type="button"
                                         onClick={onContact}
                                         style={{
-                                            padding: 0, border: 'none', background: 'none', cursor: 'pointer', fontSize: 'inherit',
+                                            padding: '10px 4px', minHeight: '36px', display: 'inline-block', border: 'none', background: 'none', cursor: 'pointer', fontSize: 'inherit',
                                             color: 'var(--color-primary)', fontWeight: 600, textDecoration: 'underline',
                                         }}
                                     >
@@ -185,7 +192,7 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                                 </p>
                             )}
 
-                            <p style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#52B788', margin: '0 0 10px' }}>
+                            <p style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#5a8a50', margin: '0 0 10px' }}>
                                 Preferred Time
                             </p>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '20px' }}>
@@ -197,13 +204,13 @@ const RescheduleModal = ({ isOpen, onClose, onRescheduled, onContact, currentDat
                                             onClick={() => setSlot(id)}
                                             style={{
                                                 padding: '12px 6px', borderRadius: '16px', cursor: 'pointer',
-                                                border: active ? '1.5px solid var(--color-primary)' : '1px solid rgba(27,67,50,0.14)',
+                                                border: active ? '1.5px solid var(--color-primary)' : '1px solid rgba(26,61,24,0.14)',
                                                 background: active ? 'rgba(63,100,55,0.10)' : 'rgba(63,100,55,0.04)',
                                                 color: 'var(--color-primary-dark)',
                                                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px',
                                             }}
                                         >
-                                            {React.createElement(icon, { size: 18, color: '#2D6A4F' })}
+                                            {React.createElement(icon, { size: 18, color: '#3f6437' })}
                                             <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{id}</span>
                                             <span style={{ fontSize: '0.68rem', color: 'var(--color-secondary)' }}>{hint}</span>
                                         </button>

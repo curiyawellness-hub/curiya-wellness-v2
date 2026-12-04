@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Check, Clock, Truck, AlertTriangle, MapPin } from 'lucide-react';
 import QueryBanner from '../../ui/QueryBanner';
 import ContactModal from '../home/ContactModal';
@@ -8,6 +8,13 @@ import GlobalShimmer from '../../ui/GlobalShimmer';
 
 const OrderStatus = ({ patientData }) => {
     const auth = useAuth();
+    const idToken = auth.user?.idToken;
+    const patientId = auth.patientId;
+    // For signing out from inside the loader without reloading it on every app refresh
+    const logoutRef = useRef(auth.logout);
+    useEffect(() => {
+        logoutRef.current = auth.logout;
+    });
     const [isContactOpen, setIsContactOpen] = useState(false);
 
     // Webhook/polling states
@@ -24,7 +31,7 @@ const OrderStatus = ({ patientData }) => {
                 setError(null);
             }
             try {
-                const data = await getTrackingDetails(auth.user?.idToken, auth.patientId);
+                const data = await getTrackingDetails(idToken, patientId);
                 if (isMounted) {
                     setTrackingInfo(data);
                     setError(null);
@@ -36,7 +43,7 @@ const OrderStatus = ({ patientData }) => {
                         setError('unauthorized');
                     } else if (err.message === 'FORBIDDEN') {
                         // 403 Google token invalid -> Force re-login
-                        auth.logout('Your session has expired. Please sign in again.');
+                        logoutRef.current('Your Session Has Expired. Please Sign In Again.');
                     } else if (err.message === 'NOT_FOUND') {
                         setError('not_found');
                     } else {
@@ -61,7 +68,7 @@ const OrderStatus = ({ patientData }) => {
             isMounted = false;
             clearInterval(interval);
         };
-    }, [auth.user?.idToken, auth.patientId]);
+    }, [idToken, patientId]);
 
     const activeData = trackingInfo;
 
@@ -92,12 +99,12 @@ const OrderStatus = ({ patientData }) => {
 
     // Error State Handling
     if (error) {
-        let title = "Unable to load tracking details";
-        let description = "We are currently having trouble retrieving your tracking details. Please try again later or reach out to support.";
+        let title = "Unable to Load Tracking Details";
+        let description = "We Are Having Trouble Getting Your Tracking Details. Please Try Again Later or Reach Out to Support.";
         
         if (error === 'not_found') {
             title = "Order Record Not Found";
-            description = `We couldn't locate an order record for Patient ID ${patient_id || ''}. Please contact our care team to check your status.`;
+            description = `We Couldn't Find an Order Record${patient_id ? ` for Patient ID ${patient_id}` : ''}. Please Contact Our Care Team to Check Your Status.`;
         }
 
         return (
@@ -194,7 +201,7 @@ const OrderStatus = ({ patientData }) => {
                 <div style={{ 
                     width: '48px', 
                     height: '48px', 
-                    background: 'rgba(82, 183, 136, 0.15)', 
+                    background: 'rgba(90,138,80, 0.15)', 
                     borderRadius: '50%', 
                     display: 'flex', 
                     alignItems: 'center', 
@@ -218,28 +225,28 @@ const OrderStatus = ({ patientData }) => {
             }}>
                 {dispatched ? (
                     <div style={{ textAlign: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#1b4332', marginBottom: '12px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#1a3d18', marginBottom: '12px' }}>
                             <Truck size={20} />
                             <span style={{ fontWeight: 600, fontSize: '1.05rem', fontFamily: 'var(--font-heading)' }}>Order Dispatched</span>
                         </div>
                         
                         <div style={{ 
-                            background: 'rgba(82, 183, 136, 0.12)', 
+                            background: 'rgba(90,138,80, 0.12)', 
                             borderRadius: '12px', 
                             padding: '16px', 
                             marginBottom: '8px' 
                         }}>
-                            <div style={{ fontSize: '11px', color: '#2d6a4f', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+                            <div style={{ fontSize: '11px', color: '#3f6437', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
                                 Tracking ID
                             </div>
-                            <div style={{ fontWeight: 700, fontSize: '22px', color: '#1b4332', fontFamily: 'monospace' }}>
+                            <div style={{ fontWeight: 700, fontSize: '22px', color: '#1a3d18', fontFamily: 'monospace' }}>
                                 {trackingId}
                             </div>
                         </div>
                         
                         {courierName && (
-                            <div style={{ fontSize: '14px', color: '#52b788', fontWeight: 600, marginTop: '8px', marginBottom: '12px' }}>
-                                Courier: <span style={{ color: '#1b4332' }}>{courierName}</span>
+                            <div style={{ fontSize: '14px', color: '#5a8a50', fontWeight: 600, marginTop: '8px', marginBottom: '12px' }}>
+                                Courier: <span style={{ color: '#1a3d18' }}>{courierName}</span>
                             </div>
                         )}
 
@@ -251,15 +258,15 @@ const OrderStatus = ({ patientData }) => {
                     </div>
                 ) : (
                     <div style={{ textAlign: 'center' }}>
-                        <Clock size={28} style={{ color: '#52b788', marginBottom: '12px', opacity: 0.8 }} />
+                        <Clock size={28} style={{ color: '#5a8a50', marginBottom: '12px', opacity: 0.8 }} />
                         <h3 style={{ fontSize: '1.1rem', marginBottom: '4px', fontFamily: 'var(--font-heading)' }}>Packing Your Order</h3>
                         <p style={{ fontSize: '0.9rem', color: 'var(--color-secondary)', marginBottom: '12px', fontWeight: 500, lineHeight: 1.4 }}>
                             {message || "Your Order Is Being Prepared. Tracking Details Will Appear Here Once Dispatched."}
                         </p>
                         <div style={{ 
                             fontSize: '11px', 
-                            color: '#2d6a4f', 
-                            background: 'rgba(82, 183, 136, 0.08)', 
+                            color: '#3f6437', 
+                            background: 'rgba(90,138,80, 0.08)', 
                             padding: '6px 14px', 
                             borderRadius: '20px',
                             display: 'inline-block',
@@ -299,7 +306,8 @@ const OrderStatus = ({ patientData }) => {
                             </span>
                         )}
                         <span style={{ fontSize: '0.85rem', color: 'var(--color-text-secondary)', lineHeight: 1.4 }}>
-                            {trackingInfo.deliveryAddress + ", " + trackingInfo.deliveryState + " - " + trackingInfo.deliveryPincode}
+                            {[trackingInfo.deliveryAddress, trackingInfo.deliveryState].filter(Boolean).join(', ')}
+                            {trackingInfo.deliveryPincode ? ` - ${trackingInfo.deliveryPincode}` : ''}
                         </span>
                     </div>
                 </div>

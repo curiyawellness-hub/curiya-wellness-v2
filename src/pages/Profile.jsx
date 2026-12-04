@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import AddressForm from '../components/features/profile/AddressForm';
 import SavedAddress from '../components/features/profile/SavedAddress';
 import HeroBanner from '../components/ui/HeroBanner';
@@ -20,18 +20,19 @@ const AccountCard = ({ name, email }) => (
     }}>
         <div style={{
             width: '48px', height: '48px', borderRadius: '50%', flexShrink: 0,
-            background: 'linear-gradient(135deg, #40916C, #2D6A4F)', color: '#ffffff',
+            background: 'linear-gradient(135deg, var(--color-btn-top), var(--color-btn-bottom))', color: '#ffffff',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontFamily: 'var(--font-heading)', fontWeight: 600, fontSize: '17px',
-            boxShadow: '0 3px 10px rgba(45,106,79,0.2)'
+            // White gap, then a soft turmeric ring
+            boxShadow: '0 0 0 3px #ffffff, 0 0 0 5px rgba(217,119,6,0.45), 0 3px 10px rgba(63,100,55,0.20)'
         }}>
             {initialsOf(name)}
         </div>
         <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '16px', fontWeight: 600, color: '#1B4332' }}>{name || 'Your Account'}</div>
+            <div style={{ fontFamily: 'var(--font-heading)', fontSize: '16px', fontWeight: 600, color: 'var(--color-primary-dark)' }}>{name || 'Your Account'}</div>
             {email && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', fontSize: '12.5px', color: '#2D6A4F', overflow: 'hidden' }}>
-                    <Mail size={13} style={{ flexShrink: 0, opacity: 0.8 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', fontSize: '12.5px', color: 'var(--color-primary)', overflow: 'hidden' }}>
+                    <Mail size={13} color="#d97706" style={{ flexShrink: 0 }} />
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</span>
                 </div>
             )}
@@ -39,72 +40,68 @@ const AccountCard = ({ name, email }) => (
     </div>
 );
 
+// Reads the saved delivery details out of the patient record (field names vary)
+const readDeliveryDetails = (patientData) => {
+    if (!patientData) return null;
+
+    // 1. Find the actual data object (handles nesting and arrays)
+    let data = patientData;
+    if (Array.isArray(patientData)) data = patientData[0];
+    if (data && data.patient) data = data.patient;
+    else if (data && data.data) data = data.data;
+
+    if (!data || typeof data !== 'object') return null;
+
+    // 2. Exhaustive Search Helper
+    const findVal = (term, fallbacks = []) => {
+        const keys = Object.keys(data);
+        const lowerTerm = term.toLowerCase().replace(/[\s_]/g, '');
+
+        // Priority 1: Exact or Normalized Match
+        const match = keys.find(k => k.toLowerCase().replace(/[\s_]/g, '') === lowerTerm);
+        if (match && data[match]) return data[match];
+
+        // Priority 2: Contains Match
+        const containsMatch = keys.find(k => k.toLowerCase().includes(lowerTerm));
+        if (containsMatch && data[containsMatch]) return data[containsMatch];
+
+        // Priority 3: Fallbacks
+        for (const fb of fallbacks) {
+            const fMatch = keys.find(k => k.toLowerCase().replace(/[\s_]/g, '') === fb.toLowerCase().replace(/[\s_]/g, ''));
+            if (fMatch && data[fMatch]) return data[fMatch];
+        }
+        return '';
+    };
+
+    const details = {
+        fullName: findVal('Delivery Name', ['name', 'full_name', 'Patient Name'])?.toString().trim() || '',
+        phone: findVal('Delivery Phone', ['phone', 'contact', 'mobile'])?.toString().trim() || '',
+        address: findVal('Delivery Address', ['address', 'location'])?.toString().trim() || '',
+        state: findVal('Delivery State', ['state', 'province'])?.toString().trim() || '',
+        pincode: findVal('Delivery Pincode', ['pincode', 'zip', 'zipcode', 'pin_code'])?.toString().trim() || ''
+    };
+
+    const isUpdated = findVal('Delivery Updated') === true || findVal('Delivery Updated') === 'True';
+    return { details, hasAddress: !!(details.address || details.phone || isUpdated) };
+};
+
 const Profile = () => {
     const { patientData, user } = useAuth();
-    const [savedData, setSavedData] = useState(null);
-    const [isEditing, setIsEditing] = useState(false);
-    const [hasInitialized, setHasInitialized] = useState(false);
+    const fromServer = useMemo(() => readDeliveryDetails(patientData), [patientData]);
+    // What the patient just saved, shown until a newer patient record arrives from the server
+    const [justSaved, setJustSaved] = useState(null);
+    // null = decide from the data (no address yet → show the form)
+    const [editChoice, setEditChoice] = useState(null);
 
-    // Initialize savedData from patientData if it exists
-    useEffect(() => {
-        if (!patientData) return;
-
-        // 1. Find the actual data object (handles nesting and arrays)
-        let data = patientData;
-        if (Array.isArray(patientData)) data = patientData[0];
-        if (data && data.patient) data = data.patient;
-        else if (data && data.data) data = data.data;
-
-        if (!data || typeof data !== 'object') return;
-
-        // 2. Exhaustive Search Helper
-        const findVal = (term, fallbacks = []) => {
-            const keys = Object.keys(data);
-            const lowerTerm = term.toLowerCase().replace(/[\s_]/g, '');
-
-            // Priority 1: Exact or Normalized Match
-            const match = keys.find(k => k.toLowerCase().replace(/[\s_]/g, '') === lowerTerm);
-            if (match && data[match]) return data[match];
-
-            // Priority 2: Contains Match
-            const containsMatch = keys.find(k => k.toLowerCase().includes(lowerTerm));
-            if (containsMatch && data[containsMatch]) return data[containsMatch];
-
-            // Priority 3: Fallbacks
-            for (const f of fallbacks) {
-                const fMatch = keys.find(k => k.toLowerCase().replace(/[\s_]/g, '') === f.toLowerCase().replace(/[\s_]/g, ''));
-                if (fMatch && data[fMatch]) return data[fMatch];
-            }
-            return '';
-        };
-
-        const mappedData = {
-            fullName: findVal('Delivery Name', ['name', 'full_name', 'Patient Name'])?.toString().trim() || '',
-            phone: findVal('Delivery Phone', ['phone', 'contact', 'mobile'])?.toString().trim() || '',
-            address: findVal('Delivery Address', ['address', 'location'])?.toString().trim() || '',
-            state: findVal('Delivery State', ['state', 'province'])?.toString().trim() || '',
-            pincode: findVal('Delivery Pincode', ['pincode', 'zip', 'zipcode', 'pin_code'])?.toString().trim() || ''
-        };
-
-        const isUpdated = findVal('Delivery Updated') === true || findVal('Delivery Updated') === 'True';
-        const hasAddressData = !!(mappedData.address || mappedData.phone || isUpdated);
-
-        setSavedData(mappedData);
-
-        if (!hasInitialized) {
-            if (hasAddressData) {
-                setIsEditing(false);
-            } else {
-                setIsEditing(true);
-            }
-            setHasInitialized(true);
-        }
-    }, [patientData, hasInitialized]);
+    const localIsCurrent = justSaved && justSaved.basedOn === patientData;
+    const savedData = localIsCurrent ? justSaved.details : (fromServer?.details || null);
+    const hasAddress = !!(localIsCurrent || fromServer?.hasAddress);
+    const isEditing = editChoice ?? !hasAddress;
 
     const handleSave = (data) => {
-        // Immediately update local state to reflect what the user just saved
-        setSavedData(data);
-        setIsEditing(false);
+        // Immediately show what the patient just saved
+        setJustSaved({ details: data, basedOn: patientData });
+        setEditChoice(false);
     };
 
     return (
@@ -139,9 +136,13 @@ const Profile = () => {
                         <p style={{ opacity: 0.8 }}>Delivery Address Management Is Currently Unavailable.</p>
                     </div>
                 ) : (isEditing || !savedData) ? (
-                    <AddressForm onSave={handleSave} initialData={savedData || {}} />
+                    <AddressForm
+                        onSave={handleSave}
+                        onCancel={hasAddress ? () => setEditChoice(false) : null}
+                        initialData={savedData || {}}
+                    />
                 ) : (
-                    <SavedAddress data={savedData} onEdit={() => setIsEditing(true)} />
+                    <SavedAddress data={savedData} onEdit={() => setEditChoice(true)} />
                 )}
             </div>
 

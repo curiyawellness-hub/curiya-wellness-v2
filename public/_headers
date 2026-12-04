@@ -8,7 +8,3 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), usb=(), interest-cohort=()
   Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.fontshare.com https://accounts.google.com/gsi/style; font-src 'self' data: https://fonts.gstatic.com https://cdn.fontshare.com; img-src 'self' data: blob: https:; media-src 'self' blob: https://*.r2.dev; connect-src 'self' https://n8n.curiyawellness.com https://solitary-frost-385a.curiyawellness.workers.dev https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
-
-# The service worker re-fetches fonts and images itself; keep the page CSP off it
-/sw.js
-  ! Content-Security-Policy-Report-Only

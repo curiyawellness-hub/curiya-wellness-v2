@@ -4,7 +4,8 @@ import {
     fetchFromWebhook,
     resolvePatientIdentity,
     selectScopedPatientRecord,
-    SESSION_EXPIRED_EVENT
+    SESSION_EXPIRED_EVENT,
+    OFFLINE_MESSAGE
 } from './patientApi';
 
 const AuthContext = createContext(null);
@@ -12,6 +13,8 @@ const AuthContext = createContext(null);
 const PATIENT_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 // Returning to the app / opening Home only refreshes if the data is older than this
 const MIN_REFRESH_GAP_MS = 2 * 60 * 1000;
+
+const SESSION_EXPIRED_MESSAGE = 'Your Session Has Expired. Please Sign In Again.';
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -22,6 +25,8 @@ export const AuthProvider = ({ children }) => {
     const [patientLoading, setPatientLoading] = useState(false);
     // Bumped on every logout so requests that were in flight can't sign the user back in
     const sessionRef = useRef(0);
+    // True when the last access check failed because the network was down (not because access was refused)
+    const lastCheckOfflineRef = useRef(false);
     // Time of the last successful patient-data load (drives "Last synchronized")
     const [lastSyncedAt, setLastSyncedAt] = useState(null);
     const lastSyncedRef = useRef(0);
@@ -54,7 +59,7 @@ export const AuthProvider = ({ children }) => {
 
     // Any API call that finds the Google token expired/rejected ends the session
     useEffect(() => {
-        const handleSessionExpired = () => logout('Your session has expired. Please sign in again.');
+        const handleSessionExpired = () => logout(SESSION_EXPIRED_MESSAGE);
         window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
         return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     }, [logout]);
@@ -64,9 +69,9 @@ export const AuthProvider = ({ children }) => {
 
         if (import.meta.env.DEV && authenticatedUser?.idToken === 'mock-token') {
             const mockRecord = {
-                patient_id: 'CUR-9894',
-                name: 'Pradeep',
-                doctor: 'Dr. Mathew',
+                patient_id: 'CW-P-000',
+                name: 'Test Patient',
+                doctor: 'Dr. Test',
                 chief_complaint: 'Acidity Management',
                 consult_date: '25 Jan, 2025',
                 follow_up_date: '30 Jan, 2026',
@@ -111,7 +116,8 @@ export const AuthProvider = ({ children }) => {
         } catch (err) {
             console.error('Patient data fetch failed:', err);
             if (!isSilent) {
-                setAccessError(err.message || 'Unable to Load Patient Data.');
+                // Technical details stay in the console; the screen shows a friendly message
+                setAccessError("We Couldn't Load Your Details. Please Try Again.");
             }
             throw err;
         } finally {
@@ -121,6 +127,7 @@ export const AuthProvider = ({ children }) => {
     }, [markSynced]);
 
     const verifyAccess = useCallback(async (token, isSilent = false) => {
+        lastCheckOfflineRef.current = false;
         if (!token) {
             console.warn('⚠️ verifyAccess called without token');
             if (!isSilent) logout();
@@ -130,7 +137,7 @@ export const AuthProvider = ({ children }) => {
         if (import.meta.env.DEV && token === 'mock-token') {
             const workerUser = {
                 email: 'test@example.com',
-                name: 'Pradeep Mathe',
+                name: 'Test Patient',
                 picture: '',
                 id: 'mock-id',
                 idToken: 'mock-token',
@@ -166,12 +173,14 @@ export const AuthProvider = ({ children }) => {
             } else {
                 setUser(null);
                 setIsAuthenticated(false);
-                throw new Error(authData.reason || "Access denied");
+                throw new Error(authData.reason || "Access Denied.");
             }
         } catch (err) {
             console.error('Access verification failed:', err);
+            // fetch() throws a TypeError only when the request never got an answer (no internet)
+            if (err instanceof TypeError) lastCheckOfflineRef.current = true;
             if (!isSilent) {
-                setAccessError(err.message || 'System Offline. Please Try Again Later.');
+                setAccessError(lastCheckOfflineRef.current ? OFFLINE_MESSAGE : (err.message || 'System Offline. Please Try Again Later.'));
             }
             return false;
         }
@@ -193,12 +202,12 @@ export const AuthProvider = ({ children }) => {
             const fiveMinutes = 5 * 60 * 1000;
 
             if (now >= expiresAt - fiveMinutes) {
-                logout('Your session has expired. Please log in again.');
-                throw new Error('Session expired. Please log in again.');
+                logout(SESSION_EXPIRED_MESSAGE);
+                throw new Error(SESSION_EXPIRED_MESSAGE);
             }
             return user.idToken;
         } catch (error) {
-            if (error.message === 'Session expired. Please log in again.') {
+            if (error.message === SESSION_EXPIRED_MESSAGE) {
                 throw error;
             }
             throw new Error('Failed to Validate Session. Please Log In Again.');
@@ -208,7 +217,8 @@ export const AuthProvider = ({ children }) => {
     const login = useCallback(async (credentialResponse) => {
         try {
             const idToken = credentialResponse.credential;
-            const payload = JSON.parse(atob(idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            // jwtDecode reads names written in any language correctly (plain atob doesn't)
+            const payload = jwtDecode(idToken);
             const email = payload.email?.toLowerCase().trim();
 
             const userData = {
@@ -224,7 +234,8 @@ export const AuthProvider = ({ children }) => {
                 const finalUser = { ...userData, ...workerUser };
                 setUser(finalUser);
                 localStorage.setItem('curiya_user', JSON.stringify(finalUser));
-                await fetchPatientData(finalUser);
+                // A failed patient load shows its own message and Try Again on Home
+                await fetchPatientData(finalUser).catch(() => null);
                 return finalUser;
             }
         } catch (error) {
@@ -246,47 +257,59 @@ export const AuthProvider = ({ children }) => {
             const refreshedUser = { ...user, ...workerUser, idToken: validToken };
             setUser(refreshedUser);
             localStorage.setItem('curiya_user', JSON.stringify(refreshedUser));
-            return fetchPatientData(refreshedUser, isSilent);
+            // await, so a failed load is handled here instead of surfacing as an unhandled error
+            return await fetchPatientData(refreshedUser, isSilent);
         } catch (e) {
             console.error('Refresh failed:', e);
             return false;
         }
     }, [fetchPatientData, getValidToken, user, verifyAccess]);
 
-    useEffect(() => {
-        const checkSession = async () => {
-            let savedUser = localStorage.getItem('curiya_user');
-            if (import.meta.env.DEV && !savedUser) {
-                const mockUser = {
-                    email: 'test@example.com',
-                    name: 'Pradeep Mathe',
-                    picture: '',
-                    id: 'mock-id',
-                    idToken: 'mock-token'
-                };
-                localStorage.setItem('curiya_user', JSON.stringify(mockUser));
-                savedUser = JSON.stringify(mockUser);
-            }
-            if (savedUser) {
-                try {
-                    const parsedUser = JSON.parse(savedUser);
-                    const workerUser = await verifyAccess(parsedUser.idToken, true);
-                    if (workerUser) {
-                        const mergedUser = { ...parsedUser, ...workerUser, idToken: parsedUser.idToken };
-                        setUser(mergedUser);
-                        await fetchPatientData(mergedUser, true);
-                    } else {
-                        localStorage.removeItem('curiya_user');
-                    }
-                } catch (error) {
-                    console.error('❌ Failed to parse saved user:', error);
+    // Opens the saved sign-in when the app starts (and again from "Try Again" after a connection problem)
+    const restoreSession = useCallback(async () => {
+        let savedUser = localStorage.getItem('curiya_user');
+        if (import.meta.env.DEV && !savedUser) {
+            const mockUser = {
+                email: 'test@example.com',
+                name: 'Test Patient',
+                picture: '',
+                id: 'mock-id',
+                idToken: 'mock-token'
+            };
+            localStorage.setItem('curiya_user', JSON.stringify(mockUser));
+            savedUser = JSON.stringify(mockUser);
+        }
+        if (savedUser) {
+            try {
+                const parsedUser = JSON.parse(savedUser);
+                const workerUser = await verifyAccess(parsedUser.idToken, true);
+                if (workerUser) {
+                    const mergedUser = { ...parsedUser, ...workerUser, idToken: parsedUser.idToken };
+                    setUser(mergedUser);
+                    await fetchPatientData(mergedUser, true).catch(() => null);
+                } else if (lastCheckOfflineRef.current) {
+                    // No internet: keep the saved sign-in and offer Try Again instead of signing out
+                    setAccessError(OFFLINE_MESSAGE);
+                } else {
                     localStorage.removeItem('curiya_user');
                 }
+            } catch (error) {
+                console.error('❌ Failed to parse saved user:', error);
+                localStorage.removeItem('curiya_user');
             }
-            setLoading(false);
-        };
-        checkSession();
+        }
+        setLoading(false);
     }, [fetchPatientData, verifyAccess]);
+
+    const retrySession = useCallback(async () => {
+        setAccessError(null);
+        setLoading(true);
+        await restoreSession();
+    }, [restoreSession]);
+
+    useEffect(() => {
+        restoreSession();
+    }, [restoreSession]);
 
     useEffect(() => {
         if (!isAuthenticated || !user?.idToken) return undefined;
@@ -324,6 +347,7 @@ export const AuthProvider = ({ children }) => {
         getValidToken,
         refreshData,
         fetchPatientData,
+        retrySession,
         isAuthenticated,
         isVerifying: loading,
         patientLoading,
@@ -332,7 +356,7 @@ export const AuthProvider = ({ children }) => {
         isDataFresh
     }), [
         user, patientData, accessError, login, logout, getValidToken,
-        refreshData, fetchPatientData, isAuthenticated, loading, patientLoading,
+        refreshData, fetchPatientData, retrySession, isAuthenticated, loading, patientLoading,
         lastSyncedAt, isDataFresh
     ]);
 
@@ -343,6 +367,7 @@ export const AuthProvider = ({ children }) => {
     );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook belongs with its provider
 export const useAuth = () => {
     const context = useContext(AuthContext);
     if (!context) {

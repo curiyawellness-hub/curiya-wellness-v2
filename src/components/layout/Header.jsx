@@ -48,7 +48,9 @@ const Header = () => {
                 </span>
 
                 <button
+                    type="button"
                     onClick={() => logout()}
+                    aria-label="Log Out"
                     style={{
                         width: '36px', height: '36px',
                         borderRadius: '50%',

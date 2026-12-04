@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Pill, Utensils, Zap, Moon, ChevronRight, ChevronLeft, FileText, Eye, Download, Salad } from 'lucide-react';
-import Card from '../components/ui/Card';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Pill, Utensils, Zap, Moon, ChevronRight, FileText } from 'lucide-react';
 import HeroBanner from '../components/ui/HeroBanner';
 import { BriefCard, SectionLabel, ContentLoader } from '../components/ui/PageSections';
 import Prescription from './Prescription';
@@ -9,14 +8,32 @@ import DietProtocol from '../components/features/protocol/DietProtocol';
 import RelaxationPlayer from '../components/features/protocol/RelaxationPlayer';
 import { useAuth } from '../services/AuthContext';
 import { fetchFromWebhook } from '../services/patientApi';
+import { useBackButton } from '../services/backButton';
+import { openExternal } from '../services/links';
+
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+// "Today", "Tomorrow", or "Mon, 7 Dec" for a session start
+const describeSessionDay = (isoString) => {
+    if (!isoString) return 'Today';
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return 'Today';
+    const today = new Date();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    if (sameDay(date, today)) return 'Today';
+    if (sameDay(date, tomorrow)) return 'Tomorrow';
+    return date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+};
 
 const ProtocolGrid = ({ onSelect, flags = {} }) => {
     const items = [
-        { id: 'meds', label: 'Herbs & Supplements', subline: 'Your Prescribed Formulas', icon: Pill, color: '#e0f2f1' },
-        { id: 'reports', label: 'Lab Reports', subline: 'Track Your Diagnostics', icon: FileText, color: '#e8f5e9' },
-        { id: 'diet', label: 'Nutrition Plan', subline: 'Your Personalised Diet', icon: Utensils, color: '#fbe9e7' },
-        { id: 'yoga', label: 'Yoga Therapy', subline: 'Movement For Healing', icon: Zap, color: '#e8f5e9' },
-        { id: 'sleep', label: 'Sleep & Recovery', subline: 'Rest Is Part Of Healing', icon: Moon, color: '#ede7f6', enabled: flags.audio_enabled !== false }
+        // Earthy icon colours: olive, turmeric, terracotta, ochre, dusk plum
+        { id: 'meds', label: 'Herbs & Supplements', subline: 'Your Prescribed Formulas', icon: Pill, color: 'rgba(63,100,55,0.12)', iconColor: '#3f6437' },
+        { id: 'reports', label: 'Lab Reports', subline: 'Track Your Diagnostics', icon: FileText, color: 'rgba(217,119,6,0.12)', iconColor: '#d97706' },
+        { id: 'diet', label: 'Nutrition Plan', subline: 'Your Personalised Diet', icon: Utensils, color: 'rgba(184,92,56,0.12)', iconColor: '#b85c38' },
+        { id: 'yoga', label: 'Yoga Therapy', subline: 'Movement For Healing', icon: Zap, color: 'rgba(161,98,7,0.12)', iconColor: '#a16207' },
+        { id: 'sleep', label: 'Sleep & Recovery', subline: 'Rest Is Part Of Healing', icon: Moon, color: 'rgba(124,90,115,0.12)', iconColor: '#7c5a73', enabled: flags.audio_enabled !== false }
     ].filter(item => item.enabled !== false);
 
     return (
@@ -51,7 +68,7 @@ const ProtocolGrid = ({ onSelect, flags = {} }) => {
                             <div className="glass-bubble" style={{
                                 width: '48px', height: '48px',
                                 background: item.color,
-                                color: 'var(--color-primary-dark)',
+                                color: item.iconColor,
                                 border: '1px solid rgba(255,255,255,0.5)'
                             }}>
                                 <item.icon size={22} strokeWidth={1.5} />
@@ -78,17 +95,19 @@ const ProtocolGrid = ({ onSelect, flags = {} }) => {
 
 const YogaView = ({ onBack }) => {
     const { user } = useAuth();
+    const email = user?.email;
+    const idToken = user?.idToken;
     const [isLoading, setIsLoading] = useState(true);
     const [yogaData, setYogaData] = useState(null);
     const [error, setError] = useState(null);
 
-    const fetchYogaSession = async () => {
+    const fetchYogaSession = useCallback(async () => {
         setIsLoading(true);
         setError(null);
         try {
             const data = await fetchFromWebhook('yoga-sync', {
                 method: 'GET',
-                identity: { email: user?.email, idToken: user?.idToken }
+                identity: { email, idToken }
             });
             setYogaData(data);
         } catch (err) {
@@ -97,29 +116,29 @@ const YogaView = ({ onBack }) => {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [email, idToken]);
 
     useEffect(() => {
         fetchYogaSession();
-    }, [user?.email, user?.idToken]);
+    }, [fetchYogaSession]);
 
     const colors = {
-        g1: '#1B4332',
-        g2: '#2D6A4F',
-        g3: '#40916C',
-        g4: '#52B788',
-        g5: '#74C69D',
-        g6: '#B7E4C7',
+        g1: '#1a3d18',
+        g2: '#3f6437',
+        g3: '#4a7a40',
+        g4: '#5a8a50',
+        g5: '#7fa673',
+        g6: '#c9dec2',
     };
 
     // Shown straight away on every state; only the session card waits for the server
-    const renderIntro = (badge = null) => (
+    const renderIntro = (badge = null, sectionTitle = "Today's Session") => (
         <>
             <HeroBanner title="Yoga Therapy" label="LIVE SESSIONS" onBack={onBack} backText="Back to Protocol" badge={badge} />
             <BriefCard icon={Zap} title="Daily Yoga Therapy" subtitle="Live Group Sessions with Your Therapist">
                 Join from Here When Your Session Goes Live. The Button Turns On at Start Time.
             </BriefCard>
-            <SectionLabel>TODAY'S SESSION</SectionLabel>
+            <SectionLabel>{sectionTitle}</SectionLabel>
         </>
     );
 
@@ -138,7 +157,7 @@ const YogaView = ({ onBack }) => {
                 {renderIntro()}
                 <div className="animate-slide-up" style={{ padding: '24px', background: 'var(--glass-bg)', borderRadius: '24px', border: 'var(--glass-border)', textAlign: 'center' }}>
                     <p style={{ color: colors.g1, marginBottom: '16px' }}>{error}</p>
-                    <button onClick={fetchYogaSession} className="primary-button" style={{ padding: '12px 24px', borderRadius: '14px', background: colors.g1, color: 'white', border: 'none', fontWeight: 600 }}>Retry</button>
+                    <button type="button" onClick={fetchYogaSession} className="btn-primary" style={{ width: 'auto', margin: '0 auto', padding: '12px 28px' }}>Try Again</button>
                 </div>
             </div>
         );
@@ -172,7 +191,13 @@ const YogaView = ({ onBack }) => {
         }
     };
 
-    const renderHero = () => renderIntro(isLiveNow ? 'LIVE NOW' : (activeSession ? 'UPCOMING' : 'Closed for Today'));
+    // A session that isn't today is shown as the next one, with its day
+    const sessionDay = activeSession ? describeSessionDay(activeSession.startISO) : 'Today';
+    const isToday = sessionDay === 'Today';
+    const renderHero = () => renderIntro(
+        isLiveNow ? 'Live Now' : (activeSession ? 'Upcoming' : 'Closed Today'),
+        isLiveNow || isToday ? "Today's Session" : 'Next Session'
+    );
 
     // Design 1: No Session Today
     if (uiState === 'NO_SESSION' || !activeSession) {
@@ -180,7 +205,7 @@ const YogaView = ({ onBack }) => {
             <div>
                 {renderHero()}
                 <div className="animate-slide-up" style={{ padding: '40px 24px', borderRadius: '24px', background: 'var(--glass-bg)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-saturate))', border: 'var(--glass-border)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(27, 67, 50, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.g2 }}>
+                    <div style={{ width: '64px', height: '64px', borderRadius: '20px', background: 'rgba(26,61,24, 0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: colors.g2 }}>
                         <Zap size={32} opacity={0.3} />
                     </div>
                     <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: colors.g1, margin: 0 }}>Rest Is Healing Too</h2>
@@ -210,7 +235,7 @@ const YogaView = ({ onBack }) => {
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px', marginBottom: '24px' }}>
-                    <div style={{ width: '56px', height: '56px', borderRadius: '18px', background: isLive ? 'linear-gradient(135deg, #2D6A4F, #1B4332)' : 'rgba(27, 67, 50, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLive ? 'white' : colors.g1, border: isLive ? 'none' : '1px solid rgba(27, 67, 50, 0.12)' }}>
+                    <div style={{ width: '56px', height: '56px', borderRadius: '18px', background: isLive ? 'linear-gradient(135deg, #3f6437, #1a3d18)' : 'rgba(26,61,24, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isLive ? 'white' : colors.g1, border: isLive ? 'none' : '1px solid rgba(26,61,24, 0.12)' }}>
                         <Zap size={28} fill={isLive ? "white" : "none"} />
                     </div>
                     <div style={{ flex: 1 }}>
@@ -222,10 +247,10 @@ const YogaView = ({ onBack }) => {
                 </div>
 
                 {/* Info Bar */}
-                <div style={{ background: 'rgba(27, 67, 50, 0.04)', borderRadius: '16px', padding: '12px 16px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid rgba(27, 67, 50, 0.06)' }}>
+                <div style={{ background: 'rgba(26,61,24, 0.04)', borderRadius: '16px', padding: '12px 16px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid rgba(26,61,24, 0.06)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         <span style={{ fontSize: '0.7rem', color: colors.g2, opacity: 0.6, fontWeight: 600, textTransform: 'uppercase' }}>Start Time</span>
-                        <span style={{ fontSize: '0.9rem', color: colors.g1, fontWeight: 700 }}>{startTime || 'Today'}</span>
+                        <span style={{ fontSize: '0.9rem', color: colors.g1, fontWeight: 700 }}>{isToday ? (startTime || 'Today') : `${sessionDay}${startTime ? `, ${startTime}` : ''}`}</span>
                     </div>
                     {activeSession.endISO && (
                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'right' }}>
@@ -236,20 +261,21 @@ const YogaView = ({ onBack }) => {
                 </div>
                 
                 <button
-                    onClick={() => isLive && activeSession.joinLink && window.open(activeSession.joinLink, '_blank')}
+                    type="button"
+                    onClick={() => isLive && activeSession.joinLink && openExternal(activeSession.joinLink)}
                     disabled={!isLive}
                     style={{
                         width: '100%',
                         padding: '18px',
                         borderRadius: '20px',
-                        background: isLive ? 'linear-gradient(145deg, #2D6A4F, #1B4332)' : 'rgba(27, 67, 50, 0.08)',
-                        color: isLive ? 'white' : 'rgba(27, 67, 50, 0.4)',
-                        border: isLive ? 'none' : '1px solid rgba(27, 67, 50, 0.1)',
+                        background: isLive ? 'linear-gradient(145deg, #3f6437, #1a3d18)' : 'rgba(26,61,24, 0.08)',
+                        color: isLive ? 'white' : 'rgba(26,61,24, 0.4)',
+                        border: isLive ? 'none' : '1px solid rgba(26,61,24, 0.1)',
                         fontWeight: 700,
                         fontSize: '1rem',
                         cursor: isLive ? 'pointer' : 'not-allowed',
                         transition: 'all 0.2s',
-                        boxShadow: isLive ? '0 10px 20px rgba(27, 67, 50, 0.2)' : 'none',
+                        boxShadow: isLive ? '0 10px 20px rgba(26,61,24, 0.2)' : 'none',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -257,7 +283,9 @@ const YogaView = ({ onBack }) => {
                     }}
                 >
                     {isLive && <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'white', animation: 'pulse 1.5s infinite' }} />}
-                    {isLive ? (ui.buttonText || 'Join Live Session') : `Next Class at ${startTime}`}
+                    {isLive
+                        ? (ui.buttonText || 'Join Live Session')
+                        : `Next Class ${isToday ? '' : (sessionDay === 'Tomorrow' ? 'Tomorrow ' : `on ${sessionDay} `)}at ${startTime}`}
                 </button>
             </div>
         </div>
@@ -266,6 +294,8 @@ const YogaView = ({ onBack }) => {
 
 const Protocol = ({ flags = {} }) => {
     const [view, setView] = useState('grid');
+    // The phone's Back button on an inner screen returns to the plan, not out of the app
+    useBackButton(view !== 'grid', () => setView('grid'));
 
     const renderContent = () => {
         switch (view) {

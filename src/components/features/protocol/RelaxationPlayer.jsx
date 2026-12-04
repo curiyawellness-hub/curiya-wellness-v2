@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Card from '../../ui/Card';
 import HeroBanner from '../../ui/HeroBanner';
-import { Play, Pause, SkipBack, SkipForward, ChevronLeft, Loader, RefreshCw } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Loader, RefreshCw } from 'lucide-react';
 import { useAudio } from '../../../services/GlobalAudioContext';
 import WaveVisualizer from './WaveVisualizer';
 import TrackCard from './TrackCard';
@@ -35,27 +35,27 @@ const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
                     <div style={{
                         width: '80px',
                         height: '80px',
-                        background: 'rgba(27, 67, 50, 0.08)',
-                        border: '1px solid rgba(27, 67, 50, 0.12)',
+                        background: 'rgba(26,61,24, 0.08)',
+                        border: '1px solid rgba(26,61,24, 0.12)',
                         borderRadius: '50%',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         marginBottom: '24px',
-                        color: '#1B4332'
+                        color: '#1a3d18'
                     }}>
                         <Play size={32} style={{ marginLeft: '4px', opacity: 0.6 }} />
                     </div>
                     <h2 style={{ 
                         fontFamily: 'var(--font-heading)', 
-                        color: '#1B4332', 
+                        color: '#1a3d18', 
                         marginBottom: '12px', 
                         fontWeight: 600,
                         fontSize: '1.25rem' 
                     }}>{error ? 'Could Not Load Sessions' : 'No Audio Sessions Available'}</h2>
                     <p style={{
                         fontFamily: 'var(--font-body)',
-                        color: '#2D5E44',
+                        color: '#3f6437',
                         opacity: 0.7,
                         maxWidth: '260px',
                         lineHeight: 1.6,
@@ -68,6 +68,7 @@ const EmptyState = ({ onBack, error, onRetry, isRetrying }) => (
                     </p>
                     {error && (
                         <button
+                            type="button"
                             onClick={onRetry}
                             disabled={isRetrying}
                             className="btn-primary"
@@ -116,32 +117,37 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
     const [localTrackIndex, setLocalTrackIndex] = useState(0);
     const carouselRef = useRef(null);
 
+    // Quietly check for new sessions each time the player opens
+    const refreshRef = useRef(refreshPlaylist);
     useEffect(() => {
-        refreshPlaylist();
+        refreshRef.current = refreshPlaylist;
+    });
+    useEffect(() => {
+        refreshRef.current();
     }, []);
 
-    // Sync localTrackIndex with currentTrack from context
-    useEffect(() => {
-        if (currentTrack && playlist) {
-            const idx = playlist.findIndex(t => t.src === currentTrack.src);
-            if (idx !== -1 && idx !== localTrackIndex) {
-                setLocalTrackIndex(idx);
-            }
-        }
-    }, [currentTrack, playlist]);
+    // Follow the track that is actually playing (e.g. when coming back to this screen)
+    const playingIndex = currentTrack ? playlist.findIndex(t => t.src === currentTrack.src) : -1;
+    const [syncedIndex, setSyncedIndex] = useState(-1);
+    if (playingIndex !== syncedIndex) {
+        setSyncedIndex(playingIndex);
+        if (playingIndex !== -1) setLocalTrackIndex(playingIndex);
+    }
 
-    // Scroll active card into view
+    // Slide the chosen card to the middle of the row. Only the row scrolls sideways;
+    // the page itself stays where it is (scrollIntoView used to jump the whole page).
     useEffect(() => {
-        if (carouselRef.current) {
-            const activeCard = carouselRef.current.children[localTrackIndex];
-            if (activeCard) {
-                const timeoutId = setTimeout(() => {
-                    activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                }, 100);
-                return () => clearTimeout(timeoutId);
-            }
-        }
+        const row = carouselRef.current;
+        const activeCard = row?.children[localTrackIndex];
+        if (!activeCard) return undefined;
+        const timeoutId = setTimeout(() => {
+            const left = activeCard.offsetLeft - (row.clientWidth - activeCard.offsetWidth) / 2;
+            row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+        }, 100);
+        return () => clearTimeout(timeoutId);
     }, [localTrackIndex]);
+
+    const trackCountLabel = `${playlist.length} Track${playlist.length === 1 ? '' : 's'}`;
 
     const activeTrack = (playlist && playlist.length > 0) ? playlist[localTrackIndex] : null;
 
@@ -208,13 +214,13 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                 label="AUDIO SESSIONS"
                 onBack={handleBack}
                 backText="Back to Protocol"
-                badge={isActuallyLoading ? "--" : `${playlist.length} tracks`}
+                badge={isActuallyLoading ? "--" : trackCountLabel}
             />
 
             <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
                 <Card style={{
                     textAlign: 'center',
-                    padding: '16px 0',
+                    padding: '0 0 16px',
                     minHeight: '580px',
                     display: 'flex',
                     flexDirection: 'column',
@@ -245,11 +251,14 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                     fontFamily: 'var(--font-heading)',
                                     fontSize: '1.4rem',
                                     fontWeight: 600,
-                                    color: '#1B4332',
+                                    color: '#1a3d18',
                                     lineHeight: 1.25,
-                                    whiteSpace: 'nowrap',
+                                    // Long names wrap onto a second line instead of being cut off
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
                                     overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
+                                    overflowWrap: 'anywhere',
                                     marginBottom: '4px'
                                 }}>
                                     {activeTrack?.title || "No Title"}
@@ -257,7 +266,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                 <div style={{
                                     fontFamily: 'var(--font-body)',
                                     fontSize: '11px',
-                                    color: '#2D5E44',
+                                    color: '#b45309',
                                     fontWeight: 600,
                                     letterSpacing: '0.1em',
                                     textTransform: 'uppercase',
@@ -267,9 +276,9 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                     gap: '8px',
                                     opacity: 0.7
                                 }}>
-                                    <div style={{ width: '20px', height: '1px', background: 'rgba(27, 67, 50, 0.15)' }} />
+                                    <div style={{ width: '20px', height: '1px', background: 'rgba(26,61,24, 0.15)' }} />
                                     {activeTrack?.subtitle || "Curiya Wellness"}
-                                    <div style={{ width: '20px', height: '1px', background: 'rgba(27, 67, 50, 0.15)' }} />
+                                    <div style={{ width: '20px', height: '1px', background: 'rgba(26,61,24, 0.15)' }} />
                                 </div>
                             </div>
 
@@ -278,7 +287,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                 <div style={{ 
                                     width: '100%', 
                                     height: '4px', 
-                                    background: 'rgba(27, 67, 50, 0.08)', 
+                                    background: 'rgba(26,61,24, 0.08)', 
                                     borderRadius: '4px', 
                                     position: 'relative', 
                                     cursor: 'pointer' 
@@ -290,12 +299,16 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                         value={progressPercent}
                                         onChange={handleProgressChange}
                                         disabled={isLoading || !!error}
+                                        aria-label="Track Position"
+                                        aria-valuetext={`${formatTime(currentTime)} of ${activeTrack?.duration_label || formatTime(duration)}`}
                                         style={{
                                             position: 'absolute',
-                                            top: 0,
+                                            // A taller invisible strip so the thin bar is easy to tap
+                                            top: '-12px',
                                             left: 0,
                                             width: '100%',
-                                            height: '100%',
+                                            height: '28px',
+                                            margin: 0,
                                             opacity: 0,
                                             cursor: 'pointer',
                                             zIndex: 5
@@ -307,7 +320,7 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                         left: 0,
                                         bottom: 0,
                                         width: `${progressPercent}%`,
-                                        background: '#1B4332',
+                                        background: 'linear-gradient(90deg, #e8a23a, #d97706)',
                                         borderRadius: '4px'
                                     }}>
                                         <div style={{
@@ -319,12 +332,12 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                             height: '12px',
                                             borderRadius: '50%',
                                             background: '#fff',
-                                            border: '3px solid #1B4332',
+                                            border: '3px solid #d97706',
                                             boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
                                         }} />
                                     </div>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#2D5E44', fontWeight: 600, marginTop: '12px', opacity: 0.8 }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#3f6437', fontWeight: 600, marginTop: '12px', opacity: 0.8 }}>
                                     <span>{formatTime(currentTime)}</span>
                                     <span>{activeTrack?.duration_label || formatTime(duration)}</span>
                                 </div>
@@ -333,12 +346,14 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                             {/* Controls */}
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '32px', padding: '16px 24px 20px' }}>
                                 <button
+                                    type="button"
                                     onClick={handlePrev}
                                     disabled={isLoading}
+                                    aria-label="Previous Track"
                                     style={{
-                                        background: 'rgba(27, 67, 50, 0.05)',
-                                        border: '1px solid rgba(27, 67, 50, 0.08)',
-                                        color: '#1B4332',
+                                        background: 'rgba(26,61,24, 0.05)',
+                                        border: '1px solid rgba(26,61,24, 0.08)',
+                                        color: '#1a3d18',
                                         width: '44px',
                                         height: '44px',
                                         borderRadius: '50%',
@@ -349,23 +364,25 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                         transition: 'all 0.2s'
                                     }}
                                 >
-                                    <SkipBack size={20} fill="#1B4332" />
+                                    <SkipBack size={20} fill="#1a3d18" />
                                 </button>
 
                                 <button
+                                    type="button"
                                     onClick={handleTogglePlay}
                                     disabled={isLoading || !!error}
+                                    aria-label={isThisTrackPlaying ? 'Pause' : 'Play'}
                                     style={{
                                         width: '68px',
                                         height: '68px',
                                         borderRadius: '50%',
-                                        background: '#1B4332',
+                                        background: 'linear-gradient(180deg, var(--color-btn-top) 0%, var(--color-btn-bottom) 100%)',
                                         color: '#fff',
                                         border: 'none',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
-                                        boxShadow: '0 8px 24px rgba(27, 67, 50, 0.25)',
+                                        boxShadow: '0 8px 24px rgba(63,100,55, 0.30)',
                                         cursor: 'pointer',
                                         transition: 'all 0.2s'
                                     }}
@@ -378,12 +395,14 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                 </button>
 
                                 <button
+                                    type="button"
                                     onClick={handleNext}
                                     disabled={isLoading}
+                                    aria-label="Next Track"
                                     style={{
-                                        background: 'rgba(27, 67, 50, 0.05)',
-                                        border: '1px solid rgba(27, 67, 50, 0.08)',
-                                        color: '#1B4332',
+                                        background: 'rgba(26,61,24, 0.05)',
+                                        border: '1px solid rgba(26,61,24, 0.08)',
+                                        color: '#1a3d18',
                                         width: '44px',
                                         height: '44px',
                                         borderRadius: '50%',
@@ -394,32 +413,33 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
                                         transition: 'all 0.2s'
                                     }}
                                 >
-                                    <SkipForward size={20} fill="#1B4332" />
+                                    <SkipForward size={20} fill="#1a3d18" />
                                 </button>
                             </div>
 
-                            <div style={{ margin: '8px 22px 0', height: '1px', width: 'calc(100% - 44px)', background: 'linear-gradient(90deg, transparent, rgba(27, 67, 50, 0.1), transparent)' }} />
+                            <div style={{ margin: '8px 22px 0', height: '1px', width: 'calc(100% - 44px)', background: 'linear-gradient(90deg, transparent, rgba(26,61,24, 0.1), transparent)' }} />
 
                             {/* Tracks Carousel */}
                             <div style={{ width: '100%', marginTop: 'auto', paddingBottom: '16px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', padding: '16px 24px 8px', alignItems: 'center' }}>
-                                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#1B4332', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Up Next</span>
+                                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#1a3d18', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Up Next</span>
                                     <span style={{ 
                                         fontSize: '10px', 
                                         padding: '4px 10px', 
-                                        background: 'rgba(27, 67, 50, 0.06)', 
-                                        border: '1px solid rgba(27, 67, 50, 0.1)',
+                                        background: 'rgba(26,61,24, 0.06)', 
+                                        border: '1px solid rgba(26,61,24, 0.1)',
                                         borderRadius: '12px', 
-                                        color: '#1B4332', 
+                                        color: '#1a3d18', 
                                         fontWeight: 600 
                                     }}>
-                                        {playlist.length} Sessions
+                                        {trackCountLabel}
                                     </span>
                                 </div>
 
                                 <div
                                     ref={carouselRef}
                                     style={{
+                                        position: 'relative',
                                         display: 'flex',
                                         gap: '18px',
                                         overflowX: 'auto',
@@ -449,8 +469,6 @@ const RelaxationPlayer = ({ onBack, mockPlaylist = null }) => {
 
             <style>{`
                 @keyframes bm { from{transform:translate(0,0) scale(1)} to{transform:translate(40px,30px) scale(1.1)} }
-                .animate-spin { animation: spin 1s linear infinite; }
-                @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
                 ::-webkit-scrollbar { display: none; }
             `}</style>
         </div>

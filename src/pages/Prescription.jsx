@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import HeroBanner from '../components/ui/HeroBanner';
-import { Sprout, Pill, Leaf } from 'lucide-react';
+import { Sprout, Leaf, AlertCircle, RefreshCw } from 'lucide-react';
 import BillSummary from '../components/features/prescription/BillSummary';
 import MedicineList from '../components/features/prescription/MedicineList';
 import OrderStatus from '../components/features/prescription/OrderStatus';
@@ -26,11 +26,18 @@ const readPaymentOutcome = (payment, attempt) => {
 
 const Prescription = ({ onBack }) => {
     const auth = useAuth();
-    const { user, patientData, patientId } = auth;
+    const { user, patientId } = auth;
+    const idToken = user?.idToken;
+    // Latest sign-in details, read when a request goes out. A background refresh of the
+    // patient record must not reload (and blank) the bill while the patient is reading it.
+    const authRef = useRef(auth);
+    useEffect(() => {
+        authRef.current = auth;
+    });
     const [localPatientData, setLocalPatientData] = useState(null);
+    const hasDataRef = useRef(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
-    const [isVisible, setIsVisible] = useState(false);
 
     // Payment Polling States
     const [isPolling, setIsPolling] = useState(false);
@@ -39,27 +46,23 @@ const Prescription = ({ onBack }) => {
     // The payment result when the patient tapped Pay; cleared once the attempt's result is in
     const payAttempt = useRef(null);
 
-    useEffect(() => {
-        setIsVisible(true);
-    }, []);
-
-    const fetchPrescriptionData = async (isSilent = false) => {
-        if (!user?.idToken) return;
+    const fetchPrescriptionData = useCallback(async (isSilent = false) => {
+        if (!authRef.current.user?.idToken) return;
 
         if (!isSilent) {
             setLoading(true);
             setError(false);
-            setLocalPatientData(null);
         }
 
         try {
             // Using POST as primary for medicines to ensure body identity is accepted
-            const data = await fetchFromPatientWebhook('fetch-medicines', auth, {
+            const data = await fetchFromPatientWebhook('fetch-medicines', authRef.current, {
                 method: 'POST'
             });
 
             if (data) {
                 setLocalPatientData(data);
+                hasDataRef.current = true;
                 setError(false);
 
                 // Detect Payment Outcomes
@@ -72,21 +75,21 @@ const Prescription = ({ onBack }) => {
                     // Nothing in progress and nothing to report (e.g. a new bill) → show the bill
                     setPollOutcome(null);
                 }
-            } else {
-                setError(true);
             }
+            // An empty answer means nothing has been prescribed yet ("on its way" below)
         } catch (err) {
             console.error('Prescription fetch failed:', err);
-            setError(true);
+            // A quiet background check that fails keeps what's already on screen
+            if (!isSilent || !hasDataRef.current) setError(true);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     const isFetching = useRef(false);
 
-    const performFetch = async (isSilent = false) => {
-        if (!user?.idToken || isFetching.current) return;
+    const performFetch = useCallback(async (isSilent = false) => {
+        if (!authRef.current.user?.idToken || isFetching.current) return;
         if (document.visibilityState === 'hidden' && isSilent) return;
 
         isFetching.current = true;
@@ -95,11 +98,12 @@ const Prescription = ({ onBack }) => {
         } finally {
             isFetching.current = false;
         }
-    };
+    }, [fetchPrescriptionData]);
 
-    // Initial fetch and polling
+    // Initial fetch (quiet if the list is already showing) and a quiet check when the app comes back
     useEffect(() => {
-        performFetch();
+        if (!idToken) return undefined;
+        performFetch(hasDataRef.current);
 
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
@@ -111,7 +115,7 @@ const Prescription = ({ onBack }) => {
         return () => {
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [patientData, patientId, user?.idToken]);
+    }, [patientId, idToken, performFetch]);
 
     // Payment Polling Logic
     useEffect(() => {
@@ -138,7 +142,7 @@ const Prescription = ({ onBack }) => {
                 clearInterval(pollTimer);
             }
         };
-    }, [isPolling, pollOutcome, pollingStartTime, user?.idToken]);
+    }, [isPolling, pollOutcome, pollingStartTime, performFetch]);
 
     const rememberCurrentResult = () => {
         const payment = localPatientData?.payment;
@@ -161,22 +165,21 @@ const Prescription = ({ onBack }) => {
     };
 
     const colors = {
-        g1: '#1B4332',
-        g2: '#2D6A4F',
-        g3: '#40916C',
-        g4: '#52B788',
-        g5: '#74C69D',
-        g6: '#B7E4C7',
+        g1: '#1a3d18',
+        g2: '#3f6437',
+        g3: '#4a7a40',
+        g4: '#5a8a50',
+        g5: '#7fa673',
+        g6: '#c9dec2',
     };
 
     const renderHeroBanner = (medCount = null, isLoadingCount = false) => (
         <HeroBanner
-            title="Herbals & Supplements"
+            title="Herbs & Supplements"
             label="WELLNESS PLAN"
             onBack={onBack}
             backText="Back to Protocol"
             badge={isLoadingCount ? "--" : `${medCount || 0} Item${medCount === 1 ? '' : 's'}`}
-            badgeIcon={<Pill size={12} strokeWidth={2.5} />}
         />
     );
 
@@ -205,7 +208,37 @@ const Prescription = ({ onBack }) => {
     const hasMedicines = prescriptions.length > 0;
     const hasBilling = hasMedicines && billing && (billing.total > 0 || billing.total_payable > 0);
 
-    if (error || !localPatientData || (!hasMedicines && !hasBilling)) {
+    // Couldn't reach the server: say so plainly and offer Try Again
+    if (error && !localPatientData) {
+        return (
+            <div>
+                {renderIntro()}
+                <div className="animate-slide-up" style={{
+                    padding: '32px 24px', borderRadius: '20px', textAlign: 'center',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px',
+                    background: 'var(--glass-bg)', border: 'var(--glass-border)', boxShadow: 'var(--glass-shadow)',
+                }}>
+                    <AlertCircle size={32} style={{ color: '#d97706', opacity: 0.85 }} />
+                    <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: 700, color: colors.g1, margin: 0 }}>
+                        Could Not Load Your Supplements
+                    </h2>
+                    <p style={{ fontSize: '0.9rem', color: 'var(--color-secondary)', lineHeight: 1.6, maxWidth: '260px', margin: 0 }}>
+                        Please Check Your Internet Connection and Try Again.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => performFetch(false)}
+                        className="btn-primary"
+                        style={{ width: 'auto', margin: '6px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
+                    >
+                        <RefreshCw size={15} /> Try Again
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (!localPatientData || (!hasMedicines && !hasBilling)) {
         return (
             <div>
                 {renderIntro()}
@@ -236,7 +269,7 @@ const Prescription = ({ onBack }) => {
                         zIndex: 1,
                         pointerEvents: 'none'
                     }} />
-                    <Sprout size={40} strokeWidth={1.5} style={{ color: '#2D5E44', opacity: 0.75 }} />
+                    <Sprout size={40} strokeWidth={1.5} style={{ color: '#3f6437', opacity: 0.75 }} />
                     <h2 style={{
                         fontFamily: 'var(--font-heading)',
                         fontSize: '1.2rem',
@@ -267,11 +300,7 @@ const Prescription = ({ onBack }) => {
             {renderIntro(prescriptions.length)}
 
             {hasMedicines && (
-                <MedicineList 
-                    medicines={prescriptions} 
-                    isVisible={isVisible} 
-                    isPaid={pollOutcome === 'success'} 
-                />
+                <MedicineList medicines={prescriptions} />
             )}
 
             {/* Show Order Status if payment is successful/processed */}
@@ -281,12 +310,7 @@ const Prescription = ({ onBack }) => {
 
             {/* Always show Bill Summary if billing data exists, regardless of payment status */}
             {hasBilling && (
-                <div style={{ 
-                    opacity: isVisible ? 1 : 0, 
-                    transform: isVisible ? 'translateY(0)' : 'translateY(10px)', 
-                    transition: 'all 0.4s ease 0.2s',
-                    zIndex: 1
-                }}>
+                <div className="animate-slide-up" style={{ animationDelay: '0.2s', opacity: 0, zIndex: 1 }}>
                     <BillSummary
                         billing={billing}
                         payment={localPatientData.payment}

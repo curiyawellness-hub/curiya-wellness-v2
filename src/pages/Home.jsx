@@ -7,7 +7,7 @@ import FollowUpReminder from '../components/features/home/FollowUpReminder';
 import {
     MAX_CHANGES, WINDOW_DAYS, REMINDER_DAYS, localDayKey, toDayKey, addDays, daysBetween
 } from '../components/features/home/followUpDates';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 import { useAuth } from '../services/AuthContext';
 import GlobalShimmer from '../components/ui/GlobalShimmer';
 import QueryBanner from '../components/ui/QueryBanner';
@@ -143,6 +143,57 @@ const Home = () => {
         );
     }
 
+    // Loading finished without the patient's details: say so and offer Try Again,
+    // instead of showing "--/--/--" and "Consultation Pending" as if they were real
+    if (!patientData) {
+        return (
+            <div>
+                <div className="animate-slide-up" style={{ animationDelay: '0.1s' }}>
+                    <GreetingCard name={currentPatient.name} quote={currentPatient.quote} />
+                </div>
+
+                <div className="animate-slide-up" role="alert" style={{
+                    animationDelay: '0.2s', opacity: 0,
+                    background: 'var(--color-surface)', border: '1px solid var(--color-border)',
+                    boxShadow: 'var(--shadow-card)', borderRadius: 'var(--radius-lg)',
+                    padding: '28px 22px', marginBottom: '16px', textAlign: 'center',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
+                }}>
+                    <AlertCircle size={30} color="#d97706" />
+                    <h3 style={{ fontSize: '1.05rem', margin: 0 }}>We Couldn't Load Your Details</h3>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--color-secondary)', lineHeight: 1.55, maxWidth: '270px', margin: 0 }}>
+                        Please Check Your Internet Connection and Try Again. If This Keeps Happening, Talk to Us.
+                    </p>
+                    <button
+                        type="button"
+                        onClick={() => refreshDataRef.current(false)}
+                        className="btn-primary"
+                        style={{ width: 'auto', margin: '8px auto 0', padding: '10px 22px', fontSize: '0.9rem' }}
+                    >
+                        <RefreshCw size={15} /> Try Again
+                    </button>
+                </div>
+
+                <div className="animate-slide-up" style={{ animationDelay: '0.3s' }}>
+                    <QueryBanner
+                        type="amber"
+                        title="Have a Question About Your Care?"
+                        buttonText="Talk to Us"
+                        onClick={() => openContact(undefined)}
+                        className="action-card"
+                    />
+                </div>
+
+                <ContactModal
+                    isOpen={isContactOpen}
+                    onClose={() => setIsContactOpen(false)}
+                    initialCategory={contactCategory}
+                    patientId={currentPatient.id}
+                />
+            </div>
+        );
+    }
+
     return (
         <div>
             {/* Non-blocking Connection Info */}
@@ -244,10 +295,6 @@ const Home = () => {
                 patientId={currentPatient.id}
             />
 
-            <style>{`
-                @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-                .animate-spin { animation: spin 2s linear infinite; }
-            `}</style>
         </div>
     );
 };

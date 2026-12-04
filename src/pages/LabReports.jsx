@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ReportList from '../components/features/reports/ReportList';
 import ReportAnalytics from '../components/features/reports/ReportAnalytics';
 import ReportUpload from '../components/features/reports/ReportUpload';
@@ -8,6 +8,7 @@ import {
     fetchFromPatientWebhook,
     resolvePatientIdentity
 } from '../services/patientApi';
+import { useBackButton } from '../services/backButton';
 
 const REPORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
@@ -15,12 +16,15 @@ const REPORT_DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
     year: 'numeric'
 });
 
+// Short words (CT, MRI, Rx…) only count as whole words, so "doctor" isn't read as a CT scan
 const classifyFileType = (report = {}) => {
     const rawName = String(report.file_name || report.title || '').toLowerCase();
+    const words = rawName.split(/[^a-z0-9]+/).filter(Boolean);
+    const hasWord = (list) => words.some((word) => list.includes(word));
 
-    if (/(prescription|rx|medicine)/.test(rawName)) return 'Prescription';
-    if (/(scan|xray|x-ray|mri|ct|ultrasound|usg|image)/.test(rawName)) return 'Scan';
-    if (/(lab|blood|cbc|lipid|thyroid|report|test|pdf)/.test(rawName)) return 'Lab Report';
+    if (/prescription|medicine/.test(rawName) || hasWord(['rx'])) return 'Prescription';
+    if (/ultrasound|x[-\s_]?ray|scan/.test(rawName) || hasWord(['ct', 'mri', 'usg', 'echo', 'ecg'])) return 'Scan';
+    if (/blood|lipid|thyroid|report|test|lab/.test(rawName) || hasWord(['cbc', 'lft', 'kft', 'pdf'])) return 'Lab Report';
     return 'Report';
 };
 
@@ -33,23 +37,28 @@ const formatUploadedDate = (uploadedAt) => {
     return REPORT_DATE_FORMATTER.format(date);
 };
 
+// The date is already shown under the title, so the title is just the kind of file
 const buildDisplayTitle = (report, duplicateIndex) => {
     const fileType = classifyFileType(report);
-    const uploadedDate = formatUploadedDate(report.uploaded_at);
-
-    if (uploadedDate === '--') {
-        return fileType;
-    }
-
     const suffix = duplicateIndex > 1 ? ` (${duplicateIndex})` : '';
-    return `${fileType} \u2014 ${uploadedDate}${suffix}`;
+    return `${fileType}${suffix}`;
 };
 
 const LabReports = ({ onBack }) => {
     const auth = useAuth();
     const { user, patientData, patientLoading, loading: authLoading, refreshData } = auth;
+    // The latest sign-in details, read when a request goes out. Kept out of the effect's
+    // dependencies so a background refresh of the patient record doesn't reload the list.
+    const authRef = useRef(auth);
+    useEffect(() => {
+        authRef.current = auth;
+    });
+    const hasPatient = !!patientData;
+    const idToken = user?.idToken;
 
     const identity = useMemo(() => resolvePatientIdentity(patientData, user), [patientData, user]);
+    // After the first load, coming back to the list refreshes quietly instead of blanking it
+    const hasLoadedRef = useRef(false);
 
     const [view, setView] = useState('list');
     const [selectedReport, setSelectedReport] = useState(null);
@@ -59,9 +68,15 @@ const LabReports = ({ onBack }) => {
     // Bumped by "Try again" so the effect below re-runs even if nothing else changed
     const [retryKey, setRetryKey] = useState(0);
 
+    // The phone's Back button closes a report or the upload screen first
+    useBackButton(view !== 'list', () => {
+        setSelectedReport(null);
+        setView('list');
+    });
+
     useEffect(() => {
         if (view !== 'list') return undefined;
-        if (!patientData) {
+        if (!hasPatient) {
             // Still signing in / loading the patient → keep the shimmer
             if (authLoading || patientLoading) return undefined;
             // Loading finished without a patient record → don't spin forever
@@ -84,7 +99,7 @@ const LabReports = ({ onBack }) => {
             setFetchError(null);
 
             try {
-                const data = await fetchFromPatientWebhook('patient-reports', auth);
+                const data = await fetchFromPatientWebhook('patient-reports', authRef.current);
                 if (cancelled) return;
 
                 let raw = [];
@@ -127,6 +142,7 @@ const LabReports = ({ onBack }) => {
 
                 if (!cancelled) {
                     setReports(normalised);
+                    hasLoadedRef.current = true;
                 }
             } catch (error) {
                 if (!cancelled) {
@@ -141,7 +157,7 @@ const LabReports = ({ onBack }) => {
             }
         };
 
-        fetchReports();
+        fetchReports(hasLoadedRef.current);
 
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
@@ -154,11 +170,12 @@ const LabReports = ({ onBack }) => {
             cancelled = true;
             document.removeEventListener('visibilitychange', handleVisibilityChange);
         };
-    }, [auth, authLoading, identity.email, identity.patientId, patientData, patientLoading, retryKey, view]);
+    }, [authLoading, hasPatient, identity.email, identity.patientId, idToken, patientLoading, retryKey, view]);
 
     const handleRetry = async () => {
         setFetchError(null);
         setIsLoading(true);
+        hasLoadedRef.current = false;
         try {
             // No patient record yet → reload it first; the effect then fetches the reports
             if (!patientData) await refreshData(false);
@@ -177,7 +194,7 @@ const LabReports = ({ onBack }) => {
             throw new Error('Report ID Is Missing.');
         }
 
-        await fetchFromPatientWebhook('patient/report/delete', auth, {
+        await fetchFromPatientWebhook('patient/report/delete', authRef.current, {
             method: 'DELETE',
             extras: { report_id: reportId },
             bodyExtras: { report_id: reportId }
@@ -236,8 +253,6 @@ const LabReports = ({ onBack }) => {
                     onRetry={handleRetry}
                     onSelect={handleSelectReport}
                     onUpload={() => setView('upload')}
-                    onBack={null}
-                    showHeader={false}
                 />
             </div>
         </div>
